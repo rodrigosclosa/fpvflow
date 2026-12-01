@@ -31,7 +31,11 @@ export CFLAGS_aarch64_apple_darwin   := "-Wno-error=implicit-function-declaratio
 export CXXFLAGS_x86_64_apple_darwin := "-Wno-error=implicit-function-declaration"
 export CFLAGS_x86_64_apple_darwin   := "-Wno-error=implicit-function-declaration"
 export RUST_MIN_STACK := "33554432"
-export MDK_SDK := MdkSdk
+# FPVFlow: MDK_SDK is NOT exported. Upstream points it at ext/mdk-sdk, filled by `just mdk` with the
+# rolling MDK nightly, which overrides the SDK pinned in our qml-video-rs fork (the tagged v0.38.0
+# GitHub release). A rolling 0.38.0 build silently broke the external audio track in the preview, so
+# every MDK change is validated by hand first (see CLAUDE.md). Without it there is no Canon CRM plugin.
+# export MDK_SDK := MdkSdk
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Dependencies ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -106,8 +110,8 @@ install-deps:
         cp -R include ../ffmpeg-arm64/include
     fi
 
-    # MDK SDK and the CRM plugin built against it
-    just -f "{{justfile()}}" mdk
+    # FPVFlow: not run, it would fetch the rolling MDK nightly (see MDK_SDK above). `just mdk` still works by hand
+    # just -f "{{justfile()}}" mdk
 
 # Fetch the current MDK nightly into ext/mdk-sdk and build the CRM plugin against it (see common.just).
 # The plugin goes into mdk.framework beside MDK's own, so it ships and is signed with it.

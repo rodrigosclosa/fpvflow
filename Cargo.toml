@@ -55,7 +55,9 @@ filetime_creation = "0.2"
 
 qmetaobject = { version = "0.2.10", default-features = false, features = ["log"] }
 qttypes     = { version = "0.2.12", default-features = false, features = ["required", "qtquick", "qtquickcontrols2"]}
-qml-video-rs = { git = "https://github.com/rodrigosclosa/qml-video-rs.git", rev = "572c1bd" }
+# default-features = false: qml-video-rs turns on its `mdk-nightly` feature by default, which takes the rolling
+# SourceForge nightly instead of the MDK SDK pinned in its build.rs (the tagged v0.38.0 GitHub release)
+qml-video-rs = { git = "https://github.com/rodrigosclosa/qml-video-rs.git", rev = "5ce97eb", default-features = false }
 #qml-video-rs = { path = "../qml-video-rs" }
 
 ffmpeg-next = { version = "9.1.0", default-features = false, features = ["codec", "filter", "format", "software-resampling", "software-scaling"] }

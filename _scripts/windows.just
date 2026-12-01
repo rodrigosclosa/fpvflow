@@ -2,7 +2,11 @@ import 'common.just'
 
 NameSuffix := if Arch == "aarch64" { "windows-arm64" } else { "windows64" }
 
-export MDK_SDK := MdkSdk
+# FPVFlow: MDK_SDK is NOT exported. Upstream points it at ext/mdk-sdk, filled by `just mdk` with the
+# rolling MDK nightly, which overrides the SDK pinned in our qml-video-rs fork (the tagged v0.38.0
+# GitHub release). A rolling 0.38.0 build silently broke the external audio track in the preview, so
+# every MDK change is validated by hand first (see CLAUDE.md). Without it there is no Canon CRM plugin.
+# export MDK_SDK := MdkSdk
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Dependencies ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -110,9 +114,8 @@ install-deps:
     }
     # ――――――――――――――――――――――――――――――――――――――― LLVM ――――――――――――――――――――――――――――――――――――――――
 
-    # MDK SDK and the CRM plugin built against it
-    just -f "{{justfile()}}" mdk
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # FPVFlow: not run, it would fetch the rolling MDK nightly (see MDK_SDK above). `just mdk` still works by hand
+    # just -f "{{justfile()}}" mdk
 
 # Fetch the current MDK nightly into ext/mdk-sdk and build the CRM plugin against it (see common.just)
 [no-cd]
