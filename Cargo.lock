@@ -1369,7 +1369,7 @@ dependencies = [
 
 [[package]]
 name = "fpvflow"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "argh",
  "breakpad-sys",

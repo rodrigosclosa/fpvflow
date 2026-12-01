@@ -16,6 +16,12 @@ on:
         description: 'Publish a draft release with the artifacts'
         type: boolean
         default: false
+  # Used by nightly.yml to build another branch without publishing a release.
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 jobs:
   build:
@@ -30,6 +36,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -92,8 +100,10 @@ jobs:
       - name: Package (Windows)
         if: ${{ matrix.type == 'windows' }}
         run: |
+          # `just deploy` already zips win64\* into FPVFlow-windows64.zip. Adding win64/*
+          # to it again here stored every file a second time under win64/.
           cd ${{ github.workspace }}/_deployment/_binaries
-          7z a FPVFlow-windows64.zip win64/*
+          7z l FPVFlow-windows64.zip | Select-Object -Last 1
 
       - name: Package (macOS)
         if: ${{ matrix.type == 'macos' }}
