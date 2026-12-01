@@ -146,7 +146,7 @@ mod tests {
 
     fn load(path: &std::path::Path) -> TimeQuat {
         let mut file = std::fs::File::open(path).unwrap();
-        let size = file.metadata().unwrap().len() as usize;
+        let size = file.metadata().unwrap().len();
         let md = GyroSource::parse_telemetry_file(&mut file, size, path, &FileLoadOptions::default(), (3840, 2160), 50.0, |_| (), Arc::new(AtomicBool::new(false))).unwrap();
         md.quaternions
     }

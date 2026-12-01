@@ -56,6 +56,9 @@ pub struct Controller {
     load_telemetry: qt_method!(fn(&self, url: QUrl, is_video: bool, player: QJSValue, sample_index: i32, project_version: u32)),
     load_lens_profile: qt_method!(fn(&mut self, url_or_id: QString)),
     reset_lens_profile: qt_method!(fn(&mut self)),
+    load_focal_length_profile: qt_method!(fn(&mut self, focal_length_35mm: f64)),
+    restore_lens_profile: qt_method!(fn(&mut self)),
+    clear_lens_profile: qt_method!(fn(&mut self)),
     get_preset_contents: qt_method!(fn(&mut self, url_or_id: QString) -> QString),
     export_lens_profile: qt_method!(fn(&mut self, url: QUrl, info: QJsonObject, upload: bool) -> bool),
     export_lens_profile_filename: qt_method!(fn(&mut self, info: QJsonObject) -> QString),
@@ -235,7 +238,7 @@ pub struct Controller {
     find_optical_tracks_in_rect: qt_method!(fn(&self, timestamp_us: f64, x0: f64, y0: f64, x1: f64, y1: f64, all_frames: bool, stabilized: bool) -> u32),
     cancel_optical_track_search: qt_method!(fn(&self)),
     optical_tracks_found: qt_signal!(search: u32, ids: QString),
-    optical_track_paths: qt_method!(fn(&self, ids: String, timestamp_us: f64, reach: usize, stabilized: bool) -> QString),
+    set_optical_points_overlay: qt_method!(fn(&self, shown: bool, selection: String, trail_frames: usize, max_trails: usize)),
     remove_optical_tracks: qt_method!(fn(&mut self, ids: String, remove: bool) -> QString),
     restore_optical_tracks: qt_method!(fn(&mut self)),
     optical_tracks_changed: qt_signal!(),
@@ -259,6 +262,8 @@ pub struct Controller {
     frame_readout_direction: qt_property!(i32; WRITE set_frame_readout_direction),
 
     adaptive_zoom: qt_property!(f64; WRITE set_adaptive_zoom),
+    fixed_zoom: qt_property!(bool; READ get_fixed_zoom WRITE set_fixed_zoom),
+    zoom_limit_whole_clip: qt_property!(bool; READ get_zoom_limit_whole_clip WRITE set_zoom_limit_whole_clip),
     zooming_center_x: qt_property!(f64; WRITE set_zooming_center_x),
     zooming_center_y: qt_property!(f64; WRITE set_zooming_center_y),
     zooming_method: qt_property!(i32; WRITE set_zooming_method),
@@ -278,6 +283,7 @@ pub struct Controller {
     additional_translation_z: qt_property!(f64; WRITE set_additional_translation_z),
 
     lens_correction_amount: qt_property!(f64; WRITE set_lens_correction_amount),
+    output_projection: qt_property!(i32; READ get_output_projection WRITE set_output_projection),
     frame_offset: qt_property!(i32; WRITE set_frame_offset),
     light_refraction_coefficient: qt_property!(f64; WRITE set_light_refraction_coefficient),
     set_video_speed: qt_method!(fn(&self, v: f64, s: bool, z: bool, zl: bool)),
@@ -300,6 +306,7 @@ pub struct Controller {
 
     has_gravity_vectors: qt_property!(bool; READ has_gravity_vectors NOTIFY gyro_changed),
     has_per_frame_focal_length: qt_property!(bool; READ has_per_frame_focal_length NOTIFY gyro_changed),
+    has_varying_focal_length: qt_property!(bool; READ has_varying_focal_length NOTIFY gyro_changed),
 
     compute_progress: qt_signal!(id: u64, progress: f64),
     sync_progress: qt_signal!(progress: f64, ready: usize, total: usize),
@@ -324,6 +331,10 @@ pub struct Controller {
     calib_in_progress: qt_property!(bool; NOTIFY calib_in_progress_changed),
     calib_in_progress_changed: qt_signal!(),
     calib_progress: qt_signal!(progress: f64, rms: f64, ready: usize, total: usize, good: usize, sharpness: f64),
+    /// `calibration::CalibrationMethod` and `CalibrationModel` as `i32`, which `init_calibrator` puts into the calibrator.
+    /// Every file gets a new controller, so QML sets them again for each one (`applyCalibrationChoice`)
+    calibration_method: qt_property!(i32; WRITE set_calibration_method),
+    calibration_model: qt_property!(i32; WRITE set_calibration_model),
 
     loading_gyro_in_progress: qt_property!(bool; NOTIFY loading_gyro_in_progress_changed),
     loading_gyro_in_progress_changed: qt_signal!(),
@@ -339,6 +350,7 @@ pub struct Controller {
     mesh_at_frame: qt_method!(fn(&self, frame: usize) -> QVariantList),
     get_scaling_ratio: qt_method!(fn(&self) -> f64),
     get_min_fov: qt_method!(fn(&self) -> f64),
+    get_manual_zoom_missed: qt_method!(fn(&self) -> f64),
 
     init_calibrator: qt_method!(fn(&mut self)),
 
@@ -417,6 +429,7 @@ pub struct Controller {
     nle_plugins_result: qt_signal!(command: QString, result: QString),
 
     has_per_frame_lens_data: qt_method!(fn(&self) -> bool),
+    has_ai_optical_flow: qt_method!(fn(&self) -> bool),
     export_stmap: qt_method!(fn(&self, folder_url: QUrl, per_frame: bool)),
     stmap_progress: qt_signal!(progress: f64, ready: usize, total: usize),
 
@@ -429,6 +442,8 @@ pub struct Controller {
 
     image_sequence_start: qt_property!(i32),
     image_sequence_fps: qt_property!(f64),
+    image_sequence_frame_rate: qt_method!(fn(&self, url: QUrl) -> f64),
+    output_overwrites_input: qt_method!(fn(&self, folder: QUrl, filename: QString, codec: QString) -> QString),
 
     preview_resolution: i32,
     processing_resolution: i32,
@@ -464,6 +479,9 @@ pub struct Controller {
     /// when nothing changed since the last playback.
     external_audio_preview_offset: Option<f64>,
 
+    /// The unofficial profile `load_focal_length_profile` replaced, for `restore_lens_profile`
+    replaced_lens_profile: Option<core::lens_profile::LensProfile>,
+
     pub stabilizer: Arc<StabilizationManager>,
 }
 
@@ -478,6 +496,8 @@ impl Controller {
 
     fn load_video(&mut self, url: QUrl, player: QJSValue) {
         self.stabilizer.clear();
+        // The lens stays for the next file, but the profile a generated one replaced was the previous file's
+        self.replaced_lens_profile = None;
         let url = util::qurl_to_encoded(url.clone());
         let filename = filesystem::get_filename(&url);
 
@@ -526,6 +546,9 @@ impl Controller {
         if filename.to_ascii_lowercase().ends_with("r3d") || filename.to_ascii_lowercase().ends_with("nev") {
             custom_decoder = format!("R3D:gpu=auto{}", options);
         }
+        if filename.to_ascii_lowercase().ends_with("crm") {
+            custom_decoder = format!("CRM:gpu=auto{}", options); // The Canon SDK develops on the GPU only
+        }
         if !custom_decoder.is_empty() {
             ::log::debug!("Custom decoder: {custom_decoder}");
         }
@@ -567,12 +590,6 @@ impl Controller {
         sync_params.every_nth_frame     = sync_params.every_nth_frame.max(1);
 
         let for_rs = mode == "estimate_rolling_shutter";
-        let for_lens_delay = mode == "estimate_lens_delay";
-        if for_lens_delay {
-            sync_params.every_nth_frame = 1; // consecutive frames are what the estimate tracks
-        }
-
-        let every_nth_frame = sync_params.every_nth_frame;
 
         self.sync_in_progress = true;
         self.sync_in_progress_changed();
@@ -677,6 +694,9 @@ impl Controller {
             });
 
             let ranges = sync.get_ranges();
+            // Every frame where the process needs consecutive ones (the optical analysis, the lens delay estimate), once
+            // it knows it can run
+            let every_nth_frame = sync.every_nth_frame();
             let mut frame_no = 0;
             let mut abs_frame_no = 0;
 
@@ -1078,11 +1098,10 @@ impl Controller {
                     }
                     let has_builtin_profile = file_metadata.lens_profile.as_ref().map(|y| y.is_object()).unwrap_or_default();
                     let md_data = file_metadata.additional_data.clone();
-                    if let Some(md_fps) = file_metadata.frame_rate {
-                        let fps = stab.params.read().fps;
-                        if (md_fps - fps).abs() > 1.0 {
-                            additional_obj.insert("realtime_fps".to_owned(), serde_json::Number::from_f64(md_fps).unwrap().into());
-                        }
+                    // The rate the motion data was captured at, where the video presents its frames at another one, as the
+                    // load decided it (`StabilizationManager::capture_frame_rate`)
+                    if let Some(md_fps) = gyro.capture_frame_rate {
+                        additional_obj.insert("realtime_fps".to_owned(), serde_json::Number::from_f64(md_fps).unwrap().into());
                     }
                     drop(file_metadata);
                     drop(gyro);
@@ -1124,6 +1143,7 @@ impl Controller {
         }
     }
     fn load_lens_profile(&mut self, url_or_id: QString) {
+        self.replaced_lens_profile = None;
         let (json, filepath, checksum) = {
             if let Err(e) = self.stabilizer.load_lens_profile(&url_or_id.to_string()) {
                 self.error(QString::from("An error occurred: %1"), QString::from(e.to_string()), QString::default());
@@ -1155,6 +1175,46 @@ impl Controller {
         }
         self.lens_loaded = false;
         self.lens_changed();
+        self.request_recompute();
+    }
+    /// Replaces the lens with a distortion-free one of this 35 mm equivalent focal length (`LensProfile::from_focal_length`),
+    /// for a file with no profile or an unofficial one. It's the lens of the project then, saved in it like any profile
+    fn load_focal_length_profile(&mut self, focal_length_35mm: f64) {
+        let size = self.stabilizer.params.read().size;
+        let Some(profile) = core::lens_profile::LensProfile::from_focal_length(size.0, size.1, focal_length_35mm) else { return; };
+        let json = profile.get_json().unwrap_or_default();
+        let replaced = std::mem::replace(&mut *self.stabilizer.lens.write(), profile);
+        // An unofficial profile comes back with `restore_lens_profile`. A generated one is official, so a new focal
+        // length keeps the profile the first one replaced, and one kept from the previous file is nothing to go back to
+        if self.lens_loaded && !replaced.official {
+            self.replaced_lens_profile = Some(replaced);
+        }
+        self.lens_loaded = true;
+        self.lens_changed();
+        self.lens_profile_loaded(QString::from(json), QString::default(), QString::default());
+        self.request_recompute();
+    }
+    /// Puts back the unofficial profile `load_focal_length_profile` replaced, or no profile when it replaced none
+    fn restore_lens_profile(&mut self) {
+        let Some(lens) = self.replaced_lens_profile.take() else {
+            self.reset_lens_profile();
+            return;
+        };
+        let (json, filepath, checksum) = (lens.get_json().unwrap_or_default(), lens.path_to_file.clone(), lens.checksum.clone().unwrap_or_default());
+        *self.stabilizer.lens.write() = lens;
+        self.lens_loaded = true;
+        self.lens_changed();
+        self.lens_profile_loaded(QString::from(json), QString::from(filepath), QString::from(checksum));
+        self.request_recompute();
+    }
+    /// Unloads the profile with everything it brought, stretch and digital lens too (`reset_lens_profile` keeps those for
+    /// the calibrator), so it doesn't stay for the next file either. An empty `lens_profile_loaded` tells the UI there's none
+    fn clear_lens_profile(&mut self) {
+        self.replaced_lens_profile = None;
+        *self.stabilizer.lens.write() = Default::default();
+        self.lens_loaded = false;
+        self.lens_changed();
+        self.lens_profile_loaded(QString::default(), QString::default(), QString::default());
         self.request_recompute();
     }
     fn load_default_preset(&mut self) {
@@ -1215,14 +1275,9 @@ impl Controller {
         }
 
         core::run_threaded(move || {
-            {
-                stab.invalidate_ongoing_computations();
-
-                let mut gyro = stab.gyro.write();
-                gyro.integration_method = index;
-                gyro.integrate();
-            }
-            stab.invalidate_smoothing();
+            stab.invalidate_ongoing_computations();
+            // Integrated with the lock released (`GyroSource::integrate_shared`)
+            stab.set_integration_method(index);
             finished(());
         });
     }
@@ -1702,9 +1757,10 @@ impl Controller {
         }
         version
     }
+    /// The project's video and motion data file, and "1" when the motion data file is loaded with all of its metadata
     fn get_urls_from_gyroflow_file(&mut self, url: QUrl) -> QStringList {
         let url = util::qurl_to_encoded(url);
-        let mut ret = vec![QString::default(); 2];
+        let mut ret = vec![QString::default(); 3];
         if let Ok(data) = filesystem::read(&url) {
             if let Ok(serde_json::Value::Object(obj)) = serde_json::from_slice(&data) {
                 let mut org_video_url = obj.get("videofile").and_then(|x| x.as_str()).unwrap_or("").to_string();
@@ -1742,6 +1798,9 @@ impl Controller {
                     if !gyro_url.is_empty() {
                         let gyro_url = StabilizationManager::get_new_videofile_url(&gyro_url, Some(&url), self.image_sequence_start as u32);
                         ret[1] = QString::from(gyro_url);
+                    }
+                    if gyro.get("all_metadata").and_then(|x| x.as_bool()).unwrap_or_default() {
+                        ret[2] = QString::from("1");
                     }
                 }
             } else {
@@ -1810,9 +1869,14 @@ impl Controller {
         match result {
             Ok(thin_obj) => {
                 if thin_obj.as_object().unwrap().contains_key("calibration_data") {
-                    self.lens_loaded = true;
+                    self.replaced_lens_profile = None;
+                    // A project saved with no profile (never loaded, or cleared) has an empty one
+                    let lens_json = {
+                        let lens = self.stabilizer.lens.read();
+                        self.lens_loaded = !lens.fisheye_params.camera_matrix.is_empty();
+                        if self.lens_loaded { lens.get_json().unwrap_or_default() } else { String::new() }
+                    };
                     self.lens_changed();
-                    let lens_json = self.stabilizer.lens.read().get_json().unwrap_or_default();
                     self.lens_profile_loaded(QString::from(lens_json), QString::default(), QString::default());
                 }
                 self.update_offset_model();
@@ -1849,6 +1913,8 @@ impl Controller {
     wrap_simple_method!(set_frame_readout_direction, v: i32; recompute);
     wrap_simple_method!(set_adaptive_zoom,      v: f64; recompute; zooming_data_changed);
     wrap_simple_method!(set_max_zoom,           v: f64, i: usize; recompute; zooming_data_changed);
+    wrap_simple_method!(set_fixed_zoom,         v: bool; recompute; zooming_data_changed);
+    wrap_simple_method!(set_zoom_limit_whole_clip, v: bool; recompute; zooming_data_changed);
     wrap_simple_method!(set_zooming_center_x,   v: f64; recompute; zooming_data_changed);
     wrap_simple_method!(set_zooming_center_y,   v: f64; recompute; zooming_data_changed);
     wrap_simple_method!(set_additional_rotation_x,v: f64; recompute; zooming_data_changed);
@@ -1861,6 +1927,7 @@ impl Controller {
     wrap_simple_method!(set_of_method,          v: u32; recompute; chart_data_changed);
 
     wrap_simple_method!(set_lens_correction_amount,    v: f64; recompute; zooming_data_changed);
+    wrap_simple_method!(set_output_projection,         v: i32; recompute; zooming_data_changed);
     wrap_simple_method!(set_frame_offset,              v: i32; recompute);
     wrap_simple_method!(set_light_refraction_coefficient, v: f64; recompute; zooming_data_changed);
     wrap_simple_method!(set_input_horizontal_stretch,  v: f64; recompute);
@@ -1910,7 +1977,7 @@ impl Controller {
         let refit = self.stabilizer.set_optical_correction_per_frame(per_frame);
         self.refit_optical_correction(refit);
     }
-    /// "klt" or "dis", for the next analysis
+    /// "klt", "dis" or "gmflow", for the next analysis
     fn set_optical_tracking(&mut self, method: String) {
         if self.stabilizer.set_optical_tracking(&method) {
             self.optical_correction_changed();
@@ -1971,14 +2038,12 @@ impl Controller {
     fn cancel_optical_track_search(&self) {
         self.optical_track_search.fetch_add(1, SeqCst);
     }
-    /// Where the tracks `ids` (a JSON array) are in the frames up to `reach` away from the one at `timestamp_us`:
-    /// `{ "id": [frames from that one, x, y, ...] }`, relative to the frame (the stabilized one with `stabilized`)
-    fn optical_track_paths(&self, ids: String, timestamp_us: f64, reach: usize, stabilized: bool) -> QString {
-        let ids: std::collections::HashSet<u32> = serde_json::from_str(&ids).unwrap_or_default();
-        let paths: serde_json::Map<String, serde_json::Value> = self.stabilizer.optical_track_paths(&ids, timestamp_us.round() as i64, reach, stabilized).into_iter()
-            .map(|(id, path)| (id.to_string(), path.into_iter().flat_map(|(f, x, y)| [f as f64, x as f64, y as f64]).collect::<Vec<f64>>().into()))
-            .collect();
-        QString::from(serde_json::Value::Object(paths).to_string())
+    /// What the stabilized preview draws of the last analysis's tracked points, for the point editor: whether anything,
+    /// the tracks selected (a JSON array), and the first `max_trails` of them through the `trail_frames` frames before
+    /// and after the one shown. The editor has the frame drawn again
+    fn set_optical_points_overlay(&self, shown: bool, selection: String, trail_frames: usize, max_trails: usize) {
+        let selection: Vec<u32> = serde_json::from_str(&selection).unwrap_or_default();
+        self.stabilizer.set_optical_points_overlay(shown, &selection, trail_frames, max_trails);
     }
     /// Takes the tracks `ids` (a JSON array) out of what the analysis measured, or puts them back (`remove` false).
     /// Returns the ones that weren't already, a JSON array: what an undo changes back
@@ -2696,6 +2761,9 @@ impl Controller {
     fn get_scaled_fps        (&self) -> f64 { self.stabilizer.params.read().get_scaled_fps() }
     fn get_scaling_ratio     (&self) -> f64 { self.stabilizer.get_scaling_ratio() }
     fn get_min_fov           (&self) -> f64 { self.stabilizer.get_min_fov() }
+    fn get_manual_zoom_missed(&self) -> f64 { self.stabilizer.manual_zoom_missed().unwrap_or(0.0) }
+    fn get_fixed_zoom        (&self) -> bool { self.stabilizer.params.read().fixed_zoom }
+    fn get_zoom_limit_whole_clip(&self) -> bool { self.stabilizer.params.read().zoom_limit_whole_clip }
     fn set_video_created_at  (&self, timestamp: u64) { self.stabilizer.params.write().video_created_at = if timestamp > 0 { Some(timestamp) } else { None }; }
 
     fn set_trim_ranges(&self, ranges: QString) {
@@ -2832,8 +2900,12 @@ impl Controller {
         #[cfg(feature = "opencv")]
         {
             self.stabilizer.params.write().is_calibrator = true;
-            *self.stabilizer.lens_calibrator.write() = Some(LensCalibrator::new());
-            self.stabilizer.set_smoothing_method(2); // Plain 3D
+            let mut cal = LensCalibrator::new();
+            cal.method = self.calibration_method.into();
+            cal.model = self.calibration_model.into();
+            *self.stabilizer.lens_calibrator.write() = Some(cal);
+            let plain_3d = self.stabilizer.get_smoothing_algs().iter().position(|x| x == "Plain 3D").unwrap_or(3);
+            self.stabilizer.set_smoothing_method(plain_3d);
             self.stabilizer.set_smoothing_param("time_constant", 2.0);
             self.stabilizer.set_max_zoom(0.0, 0);
             self.stabilizer.set_adaptive_zoom(0.0);
@@ -2983,28 +3055,17 @@ impl Controller {
                         err(("An error occurred: %1".to_string(), error.to_string()));
                     }
                 }
-                // Don't lock the UI trying to draw chessboards while we calibrate
-                stab.params.write().is_calibrator = false;
-
                 while processed.load(SeqCst) < total_read.load(SeqCst) {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
 
-                let mut lock = cal.write();
-                let cal = lock.as_mut().unwrap();
-                if let Err(e) = cal.calibrate(is_forced) {
-                    err(("An error occurred: %1".to_string(), format!("{:?}", e)));
-                } else {
-                    if cal.rms < 100.0 {
-                        stab.lens.write().set_from_calibrator(cal);
-                    }
-                    ::log::debug!("rms: {}, used_frames: {:?}, camera_matrix: {}, coefficients: {}", cal.rms, cal.used_points.keys(), cal.k, cal.d);
+                match LensCalibrator::calibrate_shared(&cal, is_forced, false) {
+                    Some(Ok(fit)) => Self::show_calibration(&stab, &fit),
+                    Some(Err(e)) => err(("An error occurred: %1".to_string(), format!("{:?}", e))),
+                    None => { }
                 }
-
-                let good = cal.image_points.read().len();
-                progress((total, total, good, cal.rms, *cal.sum_sharpness.read() / good.max(1) as f64));
-
-                stab.params.write().is_calibrator = true;
+                let (rms, good, sharpness) = Self::calibration_summary(&stab);
+                progress((total, total, good, rms, sharpness));
             });
         }
     }
@@ -3029,47 +3090,109 @@ impl Controller {
     }
 
     fn add_calibration_point(&mut self, timestamp_us: i64, no_marker: bool) {
+        // One calibration at a time: the end of this one would tell the UI the running one is done
+        if self.calib_in_progress { return; }
         self.start_autocalibrate(0, 1, 1, 1000.0, timestamp_us as f64 / 1000.0, no_marker);
     }
     fn remove_calibration_point(&mut self, timestamp_us: i64) {
         #[cfg(feature = "opencv")]
         {
-            let cal = self.stabilizer.lens_calibrator.clone();
-            let mut rms = 0.0;
+            if self.calib_in_progress { return; }
             {
-                let mut lock = cal.write();
-                let cal = lock.as_mut().unwrap();
-                let mut frame_to_remove = None;
-                for x in &cal.used_points {
-                    if x.1.timestamp_us == timestamp_us {
-                        frame_to_remove = Some(*x.0);
-                        break;
-                    }
-                }
-                if let Some(f) = frame_to_remove {
+                let mut lock = self.stabilizer.lens_calibrator.write();
+                let Some(cal) = lock.as_mut() else { return; };
+                if let Some(f) = cal.used_points.iter().find(|x| x.1.timestamp_us == timestamp_us).map(|x| *x.0) {
                     cal.forced_frames.remove(&f);
                     cal.used_points.remove(&f);
                 }
-                if cal.calibrate(true).is_ok() {
-                    rms = cal.rms;
-                    self.stabilizer.lens.write().set_from_calibrator(cal);
-                    ::log::debug!("rms: {}, used_frames: {:?}, camera_matrix: {}, coefficients: {}", cal.rms, cal.used_points.keys(), cal.k, cal.d);
-                }
             }
-            self.update_calib_model();
-            if rms > 0.0 {
-                self.calib_progress(1.0, rms, 1, 1, 1, 0.0);
+            self.refit_calibration(true, false);
+        }
+    }
+
+    fn set_calibration_method(&mut self, v: i32) {
+        self.calibration_method = v;
+        self.apply_calibration_choice();
+    }
+    fn set_calibration_model(&mut self, v: i32) {
+        self.calibration_model = v;
+        self.apply_calibration_choice();
+    }
+    /// Puts the method and the model chosen into the calibrator
+    fn apply_calibration_choice(&mut self) {
+        #[cfg(feature = "opencv")]
+        {
+            let method = core::calibration::CalibrationMethod::from(self.calibration_method);
+            let model = core::calibration::CalibrationModel::from(self.calibration_model);
+            let refit = match self.stabilizer.lens_calibrator.write().as_mut() {
+                Some(cal) => {
+                    let changed = cal.method != method || cal.model != model;
+                    cal.method = method;
+                    cal.model = model;
+                    changed && !cal.image_points.read().is_empty()
+                }
+                None => false
+            };
+            // The boards are already found: fit them again with the new choice, without reading the video again.
+            // A calibration still running picks it up when it gets to the fit (the panel is disabled until then)
+            if refit && !self.calib_in_progress {
+                self.refit_calibration(false, true);
             }
         }
     }
 
-    /// A profile generated directly (eg. from the focal length) already carries its camera matrix,
-    /// only the ones coming from the chessboard calibration need to be filled in.
-    fn fill_profile_from_calibrator(&self, profile: &mut core::lens_profile::LensProfile) {
-        if profile.fisheye_params.camera_matrix.len() == 3 && profile.calib_dimension.w > 0 && profile.calib_dimension.h > 0 {
-            profile.finalize();
-            return;
+    /// Fits the lens again on the boards already found, the way the end of `start_autocalibrate` does: all of them
+    /// after the method or the model changed, where a failed fit clears the one before (`clear_on_failure`) rather
+    /// than leaving it under the new choice, or the ones in use after one was removed
+    #[cfg(feature = "opencv")]
+    fn refit_calibration(&mut self, only_used: bool, clear_on_failure: bool) {
+        self.calib_in_progress = true;
+        self.calib_in_progress_changed();
+
+        let done = util::qt_queued_callback_mut(QPointer::from(self as &Self), |this, (rms, good, sharpness, cleared): (f64, usize, f64, bool)| {
+            // No fit, so no lens either
+            if cleared { this.reset_lens_profile(); }
+            this.calib_in_progress = false;
+            this.calib_in_progress_changed();
+            this.calib_progress(1.0, rms, good, good, good, sharpness);
+            this.update_calib_model();
+        });
+        let err = util::qt_queued_callback_mut(QPointer::from(self as &Self), |this, (msg, arg): (String, String)| {
+            this.error(QString::from(msg), QString::from(arg), QString::default());
+        });
+
+        let stab = self.stabilizer.clone();
+        core::run_threaded(move || {
+            let result = LensCalibrator::calibrate_shared(&stab.lens_calibrator, only_used, clear_on_failure);
+            match &result {
+                Some(Ok(fit)) => Self::show_calibration(&stab, fit),
+                Some(Err(e)) => err(("An error occurred: %1".to_string(), format!("{:?}", e))),
+                None => { }
+            }
+            let (rms, good, sharpness) = Self::calibration_summary(&stab);
+            done((rms, good, sharpness, clear_on_failure && matches!(result, Some(Err(_)))));
+        });
+    }
+    /// The lens of a fit for the preview, unless it's too far off to be worth showing
+    #[cfg(feature = "opencv")]
+    fn show_calibration(stab: &StabilizationManager, cal: &LensCalibrator) {
+        if cal.rms < 100.0 {
+            stab.lens.write().set_from_calibrator(cal);
         }
+        ::log::debug!("rms: {}, used_frames: {:?}, camera_matrix: {}, coefficients: {:?}", cal.rms, cal.used_points.keys(), cal.k, cal.d);
+    }
+    /// The calibrator's rms, its number of good frames and their average sharpness, for `calib_progress`
+    #[cfg(feature = "opencv")]
+    fn calibration_summary(stab: &StabilizationManager) -> (f64, usize, f64) {
+        stab.lens_calibrator.read().as_ref().map(|cal| {
+            let good = cal.image_points.read().len();
+            (cal.rms, good, *cal.sum_sharpness.read() / good.max(1) as f64)
+        }).unwrap_or_default()
+    }
+
+    /// The lens of the chessboard calibration, into the profile being exported
+    #[cfg_attr(not(feature = "opencv"), allow(unused_variables))]
+    fn fill_profile_from_calibrator(&self, profile: &mut core::lens_profile::LensProfile) {
         #[cfg(feature = "opencv")]
         if let Some(ref cal) = *self.stabilizer.lens_calibrator.read() {
             profile.set_from_calibrator(cal);
@@ -3266,8 +3389,18 @@ impl Controller {
                 _ => { ::log::error!("Unknown save_type: {save_type}"); }
             }
         }
-        let contents = content.to_json_pretty();
-        if let Err(e) = filesystem::write(&url, contents.to_slice()) {
+        let mut contents = content.to_json_pretty().to_slice().to_vec();
+        // `zoom_limit_whole_clip` turned on because the project came from before it existed belongs to that project, a
+        // new preset gets the current behavior
+        if self.stabilizer.params.read().zoom_limit_whole_clip_from_old_file {
+            if let Ok(mut obj) = serde_json::from_slice::<serde_json::Value>(&contents) {
+                if let Some(v) = obj.get_mut("stabilization").and_then(|x| x.get_mut("zoom_limit_whole_clip")) {
+                    *v = serde_json::Value::Bool(false);
+                    if let Ok(new_contents) = serde_json::to_vec_pretty(&obj) { contents = new_contents; }
+                }
+            }
+        }
+        if let Err(e) = filesystem::write(&url, &contents) {
             self.error(QString::from("An error occurred: %1"), QString::from(e.to_string()), QString::default());
         }
         QString::from(filesystem::display_url(&url))
@@ -3388,6 +3521,11 @@ impl Controller {
     fn has_per_frame_focal_length(&self) -> bool {
         self.stabilizer.gyro.read().file_metadata.read().has_per_frame_focal_length()
     }
+    /// The metadata's focal length changes, or the lens's own through its breathing: there's a focal length curve to
+    /// chart and to smooth
+    fn has_varying_focal_length(&self) -> bool {
+        self.stabilizer.gyro.read().file_metadata.read().has_varying_focal_length()
+    }
     fn has_lens_breathing(&self) -> bool {
         !self.stabilizer.gyro.read().file_metadata.read().lens_breathing.is_empty()
     }
@@ -3397,6 +3535,9 @@ impl Controller {
     fn set_lens_breathing_enabled(&mut self, v: bool) {
         self.stabilizer.params.write().lens_breathing_enabled = v;
         self.request_recompute();
+    }
+    fn get_output_projection(&self) -> i32 {
+        self.stabilizer.params.read().output_projection
     }
 
     fn get_focal_length_smoothing_enabled(&self) -> bool {
@@ -3483,7 +3624,8 @@ impl Controller {
     fn mp4_merge(&self, file_list: QStringList, output_folder: QUrl, output_filename: QString) {
         let output_folder = util::qurl_to_encoded(output_folder);
         let output_filename = output_filename.to_string();
-        let output_url = filesystem::get_file_url(&output_folder, &output_filename, true);
+        // On Android a file that doesn't exist yet has no URL: it's created once every check passed
+        let output_url = filesystem::get_file_url(&output_folder, &output_filename, false);
 
         let mut file_list: Vec<String> = file_list.into_iter().map(QString::to_string).collect();
         file_list.sort_by(|a, b| human_sort::compare(a, b));
@@ -3493,32 +3635,36 @@ impl Controller {
             self.mp4_merge_progress(1.0, QString::from("Not enough files!"), QString::default());
             return;
         }
-        if output_url.is_empty() {
+        if output_folder.is_empty() || output_filename.is_empty() {
             self.mp4_merge_progress(1.0, QString::from("Empty output path!"), QString::default());
             return;
         }
         let first_url = file_list.first().unwrap().clone();
+        // The video loaded here, which its player has open
+        let loaded_url = self.stabilizer.input_file.read().url.clone();
         let out = output_url.clone();
-        let progress = util::qt_queued_callback_mut(QPointer::from(self as &Self), move |this, (percent, error_string): (f64, String)| {
-            this.mp4_merge_progress(percent, QString::from(error_string), QString::from(out.as_str()));
+        let progress = util::qt_queued_callback_mut(QPointer::from(self as &Self), move |this, (percent, error_string, url): (f64, String, Option<String>)| {
+            this.mp4_merge_progress(percent, QString::from(error_string), QString::from(url.as_deref().unwrap_or(out.as_str())));
         });
         core::run_threaded(move || {
             let mut vidinfo = None;
             for x in &file_list {
-                match rendering::ffmpeg_processor::FfmpegProcessor::get_video_info(x) {
+                match rendering::ffmpeg_processor::FfmpegProcessor::get_video_info(x, None) {
                     Ok(x) => {
                         if vidinfo.is_none() {
                             vidinfo = Some(x);
                             continue;
                         }
                         if let Some(vidinfo) = &vidinfo {
-                            if vidinfo.width != x.width || vidinfo.height != x.height || (vidinfo.fps * 100.0).round() as i32 != (x.fps * 100.0).round() as i32 || vidinfo.rotation != x.rotation {
-                                progress((1.0, format!("Video metadata mismatch: {}x{}@{:.2} {}° vs {}x{}@{:.2} {}°", vidinfo.width, vidinfo.height, vidinfo.fps, vidinfo.rotation, x.width, x.height, x.fps, x.rotation)));
+                            // Parts of one recording: the rate it records at (`base_fps`), as mp4-merge keeps every frame's own
+                            // duration, so a part's dropped frames don't make it another recording
+                            if vidinfo.width != x.width || vidinfo.height != x.height || (vidinfo.base_fps * 100.0).round() as i32 != (x.base_fps * 100.0).round() as i32 || vidinfo.rotation != x.rotation {
+                                progress((1.0, format!("Video metadata mismatch: {}x{}@{:.2} {}° vs {}x{}@{:.2} {}°", vidinfo.width, vidinfo.height, vidinfo.base_fps, vidinfo.rotation, x.width, x.height, x.base_fps, x.rotation), None));
                                 return;
                             }
                         }
                     },
-                    Err(e) => { progress((1.0, format!("Failed to read file metadata: {x}: {e:?}"))); return; }
+                    Err(e) => { progress((1.0, format!("Failed to read file metadata: {x}: {e:?}"), None)); return; }
                 }
             }
 
@@ -3526,15 +3672,26 @@ impl Controller {
             for x in &file_list {
                 match filesystem::open_file(&x, false, false) {
                     Ok(x) => { opened.push(x); },
-                    Err(e) => { progress((1.0, format!("Failed to open file: {x}: {e:?}"))); return; }
+                    Err(e) => { progress((1.0, format!("Failed to open file: {x}: {e:?}"), None)); return; }
                 }
             }
-            let mut file_references: Vec<(&mut std::fs::File, usize)> = opened.iter_mut().map(|x| { let s = x.size; (x.get_file(), s) }).collect();
-            let mut opened_output = match filesystem::open_file(&output_url, true, true) {
-                Ok(x) => { x },
-                Err(e) => { progress((1.0, format!("Failed to create file: {output_url}: {e:?}"))); return; }
+            if let Err(e) = Self::check_merge_outputs(&opened, &file_list, &output_folder, &output_filename) {
+                progress((1.0, e, None));
+                return;
+            }
+            let target = match MergeOutput::check(&output_folder, &output_filename, &loaded_url) {
+                Ok(x) => x,
+                Err(e) => { progress((1.0, e, None)); return; }
             };
-            let res = mp4_merge::join_file_streams(&mut file_references, opened_output.get_file(), |p| progress((p.min(0.9999), String::default())));
+            let mut file_references: Vec<(&mut std::fs::File, usize)> = opened.iter_mut().map(|x| { let s = x.size as usize; (x.get_file(), s) }).collect();
+            let mut output = match MergeOutput::create(target) {
+                Ok(x) => x,
+                Err(e) => { progress((1.0, e, None)); return; }
+            };
+            let output_url = output.url.clone();
+            let res = mp4_merge::join_file_streams(&mut file_references, output.file(), |p| progress((p.min(0.9999), String::default(), Some(output_url.clone()))))
+                .map_err(|e| e.to_string())
+                .and_then(|_| output.commit());
             match res {
                 Ok(_) => {
                     if let Err(e) = Self::merge_gcsv(&file_list, &output_folder, &output_filename) {
@@ -3543,11 +3700,45 @@ impl Controller {
 
                     crate::util::update_file_times(&output_url, &first_url, None);
 
-                    progress((1.0, String::default()))
+                    progress((1.0, String::default(), Some(output_url)))
                 },
-                Err(e) => progress((1.0, e.to_string()))
+                Err(e) => progress((1.0, e, Some(output_url)))
             }
         });
+    }
+    /// Refuses to merge into a file that the merge reads: the output, or the motion data merged next to it (`.gcsv`), when it's
+    /// one of the files merged or their motion data. By file identity, so another spelling of its path, a letter case variant or
+    /// a link of it is refused too. Before anything is created or written
+    fn check_merge_outputs(inputs: &[filesystem::FileWrapper], file_list: &[String], output_folder: &str, output_filename: &str) -> Result<(), String> {
+        let error = |e: filesystem::FilesystemError| format!("Failed to check the output: {e:?}");
+        let mut read = Vec::with_capacity(inputs.len() * 2);
+        for (x, url) in inputs.iter().zip(file_list) {
+            read.push((x.id().map_err(error)?, url.clone()));
+        }
+        // The .gcsv files `merge_gcsv` reads, and the one it writes when there are any
+        let mut written = vec![filesystem::get_file_url(output_folder, output_filename, false)];
+        let mut gcsv = false;
+        for x in file_list {
+            let folder = filesystem::get_folder(x);
+            let gcsv_name = filesystem::filename_with_extension(&filesystem::get_filename(x), "gcsv");
+            if filesystem::exists_in_folder(&folder, &gcsv_name) {
+                let url = filesystem::get_file_url(&folder, &gcsv_name, false);
+                if let Some(id) = filesystem::file_id(&url).map_err(error)? {
+                    read.push((id, url));
+                    gcsv = true;
+                }
+            }
+        }
+        if gcsv {
+            written.push(filesystem::get_file_url(output_folder, &filesystem::filename_with_extension(output_filename, "gcsv"), false));
+        }
+        for out in &written {
+            let Some(id) = filesystem::file_id(out).map_err(error)? else { continue; };
+            if let Some((_, url)) = read.iter().find(|x| x.0 == id) {
+                return Err(format!("Merging into {} would destroy {}, which is being merged. Choose another name or folder for the output.", filesystem::display_url(out), filesystem::display_url(url)));
+            }
+        }
+        Ok(())
     }
     fn merge_gcsv(file_list: &[String], output_folder: &str, output_filename: &str) -> Result<(), fpvflow_core::GyroflowCoreError> {
         use std::io::{ BufRead, Write, Seek, SeekFrom };
@@ -3686,6 +3877,7 @@ impl Controller {
         let md = gyro.file_metadata.read();
         md.camera_stab_data.len() > 1 || md.lens_geometry_count() > 1 || md.lens_positions.len() > 1 || md.has_mesh_correction()
     }
+    fn has_ai_optical_flow(&self) -> bool { cfg!(feature = "ai-optical-flow") }
     fn export_stmap(&self, folder_url: QUrl, per_frame: bool) {
         let folder_url = util::qurl_to_encoded(folder_url);
         let frame_count = self.stabilizer.params.read().frame_count;
@@ -3778,6 +3970,140 @@ impl Controller {
     fn image_to_b64(&self, img: QImage) -> QString { util::image_to_b64(img) }
     fn copy_to_clipboard(&self, text: QString) { util::copy_to_clipboard(text) }
     fn data_folder(&self) -> QUrl { QUrl::from(QString::from(fpvflow_core::filesystem::path_to_url(fpvflow_core::settings::data_dir().to_str().unwrap_or_default()))) }
+
+    /// The frame rate an image of a sequence records (a CinemaDNG frame's FrameRate tag), 0 when it doesn't record one
+    fn image_sequence_frame_rate(&self, url: QUrl) -> f64 {
+        rendering::image_sequence_frame_rate(&util::qurl_to_encoded(url))
+    }
+
+    /// The input file that rendering the video loaded to `filename` in `folder` with `codec` would write over, as it's shown
+    /// (`rendering::output_overwrites_input`, which the render refuses), empty when it wouldn't
+    fn output_overwrites_input(&self, folder: QUrl, filename: QString, codec: QString) -> QString {
+        let frame_count = self.stabilizer.params.read().frame_count;
+        let output_frames = rendering::is_sequence_codec(&codec.to_string()).then_some(frame_count);
+        let input_file = self.stabilizer.input_file.read().clone();
+        QString::from(rendering::output_overwrites_input(&input_file, frame_count, &util::qurl_to_encoded(folder), &filename.to_string(), output_frames, &AtomicBool::new(false)).unwrap_or_default())
+    }
+}
+
+/// Where the merged file goes, as [`MergeOutput::check`] found it
+struct MergeTarget {
+    folder: String,
+    filename: String,
+    /// The file that gets the merged file: the output, or the file at the end of the symbolic links there
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    path: std::path::PathBuf,
+}
+
+/// The merged file while it's written.
+///
+/// On desktop it's a [`filesystem::TempOutput`]: a new file next to the file that gets the output's name, which it gets only
+/// once it's complete and on disk, so a merge that fails never leaves a partial file under that name, nor truncates the file
+/// that was there (which the user agreed to replace). On Android and iOS, where the render writes in place too, it's the output
+/// itself: removed when the merge fails, unless it was there before
+struct MergeOutput {
+    url: String,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    temp: filesystem::TempOutput,
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    file: Option<filesystem::FileWrapper>,
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    created: bool,
+}
+impl MergeOutput {
+    /// Checks, before anything is created, that the merged file can get the output's name once it's complete, where creating
+    /// the output could before ([`filesystem::output_target`], as the render does). On desktop:
+    /// - a symbolic link there is followed, as creating the file followed it: the file at the end of its links is the one
+    ///   replaced, or the one created where they point, and the links stay;
+    /// - an existing file is replaced only where it can be written to;
+    /// - on Windows, also only where the rename at the end can replace it: a program that has it open without letting it be
+    ///   deleted keeps it from that. FFmpeg opens files so, and with it the player the video loaded here (`loaded_url`)
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn check(folder: &str, filename: &str, loaded_url: &str) -> Result<MergeTarget, String> {
+        let url = filesystem::get_file_url(folder, filename, false);
+        match filesystem::output_target(&url, filesystem::Overwrite::Rename) {
+            Ok(path) => Ok(MergeTarget { folder: folder.to_owned(), filename: filename.to_owned(), path }),
+            Err(filesystem::OutputError::Busy(_)) => Err(Self::busy(&url, loaded_url)),
+            Err(e) => Err(e.to_string())
+        }
+    }
+    /// Android and iOS: the output is written in place, opened as it was before
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    fn check(folder: &str, filename: &str, _loaded_url: &str) -> Result<MergeTarget, String> {
+        Ok(MergeTarget { folder: folder.to_owned(), filename: filename.to_owned() })
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn create(target: MergeTarget) -> Result<Self, String> {
+        let url = filesystem::get_file_url(&target.folder, &target.filename, false);
+        // A name of the merge's own, hidden on Unix: the render writes to `<output>.tmp`
+        let name = |file: &std::ffi::OsStr, n: u32| {
+            let mut name = std::ffi::OsString::from(".");
+            name.push(file);
+            name.push(if n == 0 { ".mp4merge-partial".to_owned() } else { format!(".{n}.mp4merge-partial") });
+            name
+        };
+        let temp = filesystem::TempOutput::create(&url, target.path, name).map_err(|e| e.to_string())?;
+        Ok(Self { url, temp })
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    fn create(target: MergeTarget) -> Result<Self, String> {
+        let (folder, filename) = (&target.folder, &target.filename);
+        let mut url = filesystem::get_file_url(folder, filename, false);
+        let created = !filesystem::exists(&url);
+        if url.is_empty() {
+            url = filesystem::get_file_url(folder, filename, true);
+        }
+        match filesystem::open_file(&url, true, true) {
+            Ok(file) => Ok(Self { url, file: Some(file), created }),
+            Err(e) => {
+                if created && !url.is_empty() { let _ = filesystem::remove_file(&url); }
+                Err(format!("Failed to create file: {url}: {e:?}"))
+            }
+        }
+    }
+    fn file(&mut self) -> &mut std::fs::File {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        { self.temp.file() }
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        { self.file.as_mut().unwrap().get_file() }
+    }
+    /// The merge is complete: on desktop, the output gets its name. Where only that rename fails (a program opened the file
+    /// there while the merge ran), the merged file is kept, and the error says where, as the render keeps its file
+    fn commit(self) -> Result<(), String> {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        {
+            self.temp.publish().map_err(|e| e.to_string())
+        }
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        {
+            let mut this = self;
+            this.created = false;
+            Ok(())
+        }
+    }
+}
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+impl MergeOutput {
+    /// The error for an output (`url`) that a program has open, which keeps it from being replaced: it says so where that's the
+    /// player here, with the video loaded (`loaded_url`)
+    fn busy(url: &str, loaded_url: &str) -> String {
+        let output = filesystem::display_url(url);
+        if !loaded_url.is_empty() && filesystem::is_same_file(url, loaded_url).unwrap_or(false) {
+            format!("The output {output} is the video loaded in Gyroflow, which keeps it from being replaced. Load another video first, or choose another name or folder for the output.")
+        } else {
+            filesystem::OutputError::Busy(output).to_string()
+        }
+    }
+}
+/// On desktop the [`filesystem::TempOutput`] removes itself
+#[cfg(any(target_os = "android", target_os = "ios"))]
+impl Drop for MergeOutput {
+    fn drop(&mut self) {
+        drop(self.file.take());
+        if self.created {
+            filesystem::remove_file(&self.url).unwrap_or_else(|e| ::log::error!("Failed to remove the partial merge output {}: {e:?}", self.url));
+        }
+    }
 }
 
 #[derive(Default, QObject)]
@@ -3804,6 +4130,7 @@ pub struct Filesystem {
     save_allowed_folders:     qt_method!(fn(&self)),
     restore_allowed_folders:  qt_method!(fn(&self)),
     get_next_file_url:        qt_method!(fn(&self, current_url: QUrl, index: i32) -> QUrl),
+    is_same_file:             qt_method!(fn(&self, url: QUrl, other: QUrl) -> bool),
     url_opened:               qt_signal!(url: QUrl),
 }
 impl Filesystem {
@@ -3822,6 +4149,8 @@ impl Filesystem {
     fn display_folder_filename(&self, folder: QUrl, filename: QString) -> QString { QString::from(filesystem::display_folder_filename(&util::qurl_to_encoded(folder), &filename.to_string())) }
     fn catch_url_open(&self, url: QUrl) { util::dispatch_url_event(url.clone()); self.url_opened(url); }
     fn remove_file(&self, url: QUrl) { let _ = filesystem::remove_file(&util::qurl_to_encoded(url)); }
+    /// Whether both URLs reach the same file (`filesystem::is_same_file`), `false` when that can't be told
+    fn is_same_file(&self, url: QUrl, other: QUrl) -> bool { filesystem::is_same_file(&util::qurl_to_encoded(url), &util::qurl_to_encoded(other)).unwrap_or_default() }
     fn folder_access_granted(&self, url: QUrl) { filesystem::folder_access_granted(&util::qurl_to_encoded(url)); }
     fn save_allowed_folders(&self) {
         let list = filesystem::get_allowed_folders();
@@ -3862,7 +4191,7 @@ impl Filesystem {
         let folder = filesystem::get_folder(&current_url);
         let filename = filesystem::get_filename(&current_url);
 
-        let extensions = [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "braw", "r3d", "nev" ];
+        let extensions = [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "braw", "r3d", "nev", "crm" ];
 
         let list: Vec<(String, String)> = filesystem::list_folder(&folder)
             .into_iter()

@@ -32,13 +32,14 @@ macro_rules! connect {
     };
 }
 
-/** Gyroflow v1.6.3
+/** Gyroflow v1.7.1
 Video stabilization using gyroscope data
 Exit codes: 0 - success, 1 - render failure, 2 - invalid arguments
+With input files only and no options, it does what "Default CLI behavior" in the app's Advanced settings says: renders them (the default), opens them in the app or adds them to its render queue
 */
 #[derive(FromArgs)]
 struct Opts {
-    /// input files: videos, project files, lens profiles, presets
+    /// input files: videos, image sequences (PNG, JPEG, EXR, DNG: their first frame, or all of them as eg. "A001_%06d.dng"), project files, lens profiles, presets
     #[argh(positional)]
     input: Vec<String>,
 
@@ -82,7 +83,7 @@ struct Opts {
     #[argh(switch)]
     optical_per_frame: bool,
 
-    /// how the optical analysis follows the points: "klt" (default, corners) or "dis" (dense optical flow, for low texture like sky or water; slower) (implies --optical-correction)
+    /// how the optical analysis follows the points: "klt" (default, corners), "dis" (dense optical flow, for low texture like sky or water; slower) or "gmflow" (AI dense optical flow; much slower) (implies --optical-correction)
     #[argh(option)]
     optical_tracking: Option<String>,
 
@@ -118,6 +119,10 @@ struct Opts {
     #[argh(option, short = 'g')]
     gyro_file: Option<String>,
 
+    /// frame rate of the image sequences. Default: the one their frames record (CinemaDNG), otherwise the last one entered in the GUI (30)
+    #[argh(option)]
+    image_sequence_fps: Option<f64>,
+
     /// processing device index. By default it uses the one set in the GUI
     #[argh(option, short = 'b')]
     processing_device: Option<i32>,
@@ -135,8 +140,23 @@ struct Opts {
     version: bool,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum FilesAction { Render, Open, AddToQueue }
+
+/// What a command line with only files in it does: "Default CLI behavior" in the Advanced settings. "Open with" and files dropped
+/// on the app's icon start it so. Any option asks for the command line itself, which renders
+fn files_action() -> FilesAction {
+    if std::env::args().skip(1).any(|x| x.starts_with('-')) { return FilesAction::Render; }
+    match settings::get_u64("cliBehavior", 0) {
+        1 => FilesAction::Open,
+        2 => FilesAction::AddToQueue,
+        _ => FilesAction::Render
+    }
+}
+
 pub fn will_run_in_console() -> bool {
     if std::env::args().len() > 1 {
+        if files_action() != FilesAction::Render { return false; }
         let opts: Opts = argh::from_env();
         if let Some(open) = opts.open {
             if !open.is_empty() {
@@ -148,7 +168,9 @@ pub fn will_run_in_console() -> bool {
     false
 }
 
-pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
+/// Returns false when the app is to start instead: with `open_file` (`--open`) and `open_preset` (`--preset`), or with `open_files`,
+/// the files of a command line that has nothing else, which go to the render queue if `add_to_queue` (see `files_action`)
+pub fn run(open_file: &mut String, open_preset: &mut String, open_files: &mut Vec<String>, add_to_queue: &mut bool) -> bool {
     if std::env::args().len() > 1 {
         let opts: Opts = argh::from_env();
 
@@ -160,13 +182,25 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
         let absolute_paths: Vec<String> = opts.input.iter().map(|file| {
             let path = std::path::PathBuf::from(file);
             if path.is_relative() {
-                std::fs::canonicalize(&path).unwrap_or_else(|_| path).to_string_lossy().to_string()
+                // The frames of an image sequence (`A001_%06d.dng`) aren't a file that can be resolved
+                std::fs::canonicalize(&path).or_else(|_| std::path::absolute(&path)).unwrap_or(path).to_string_lossy().to_string()
             } else {
                 file.clone()
             }
         }).collect();
 
         let (videos, mut lens_profiles, mut presets) = detect_types(&absolute_paths);
+        // An image sequence is loaded as FFmpeg reads it, from its frames' pattern
+        let videos: Vec<(String, Option<ImageSequence>)> = videos.into_iter().map(|file| match ImageSequence::detect(&file) {
+            Some(sequence) => (sequence.pattern.clone(), Some(sequence)),
+            None => (file, None)
+        }).collect();
+        if let Some(fps) = opts.image_sequence_fps {
+            if !(fps > 0.0 && fps.is_finite()) {
+                log::error!("Invalid --image-sequence-fps value {}.", fps);
+                std::process::exit(2);
+            }
+        }
         if let Some(mut preset) = opts.preset {
             if !preset.is_empty() {
                 if preset.starts_with('{') { preset = preset.replace('\'', "\""); }
@@ -191,7 +225,15 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
             }
         }
 
-        for file in videos.iter().chain(lens_profiles.iter()) {
+        let action = files_action();
+        if action != FilesAction::Render {
+            // As they were given, like files dropped on the app's window: it finds the image sequences and what a .gyroflow file is
+            *open_files = absolute_paths;
+            *add_to_queue = action == FilesAction::AddToQueue;
+            return false;
+        }
+
+        for file in videos.iter().map(|(file, sequence)| sequence.as_ref().map_or(file, |x| &x.first_frame)).chain(lens_profiles.iter()) {
             if !std::path::Path::new(&file).exists() {
                 log::error!("File {} doesn't exist.", file);
                 std::process::exit(2);
@@ -209,7 +251,7 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
                 std::process::exit(2);
             }
 
-            log::info!("Videos: {:?}", videos);
+            log::info!("Videos: {:?}", videos.iter().map(|x| &x.0).collect::<Vec<_>>());
             if !lens_profiles.is_empty() { log::info!("Lens profiles: {:?}", lens_profiles); }
             if !presets.is_empty() { log::info!("Presets: {:?}", presets); }
         }
@@ -289,7 +331,8 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
             }
             if let Some(method) = &opts.optical_tracking {
                 let Some(method) = fpvflow_core::gyro_source::TrackingMethod::from_name(method) else {
-                    log::error!("Invalid --optical-tracking value {}. Expected \"klt\" or \"dis\".", method);
+                    let expected = if fpvflow_core::gyro_source::TrackingMethod::Gmflow.available() { "\"klt\", \"dis\" or \"gmflow\"" } else { "\"klt\" or \"dis\" (\"gmflow\" isn't available in this build)" };
+                    log::error!("Invalid --optical-tracking value {}. Expected {}.", method, expected);
                     std::process::exit(2);
                 };
                 sync["optical_tracking"] = method.name().into();
@@ -344,7 +387,7 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
             if let Err(e) = watch_folder(watch, |path| {
                 if !path.contains(&suffix) {
                     log::info!("New file detected: {}", path);
-                    let extensions = [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "gyroflow", "png", "exr", "dng", "braw" ];
+                    let extensions = [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "gyroflow", "png", "exr", "dng", "braw", "crm" ];
                     let ext = std::path::Path::new(&path).extension().map(|x| x.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
                     if extensions.contains(&ext.as_str()) {
                         let queue = unsafe { &mut *queue.as_ptr() };
@@ -380,7 +423,13 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
                     let mut ok = true;
                     for item in qi.iter() {
                         if item.job_id == *job_id {
-                            ok = item.error_string.is_empty();
+                            let error_string = item.error_string.to_string();
+                            // A warning about the output, which is complete
+                            if let Some(warning) = error_string.strip_prefix("camera_tracks:") {
+                                log::warn!("[{:08x}] Not all of the camera tracks and metadata were copied to the output:\n{warning}", job_id);
+                            } else {
+                                ok = error_string.is_empty();
+                            }
                             break;
                         }
                     }
@@ -553,7 +602,17 @@ pub fn run(open_file: &mut String, open_preset: &mut String) -> bool {
                     file.clone()
                 }
             }).unwrap_or_default();
-            for file in &videos {
+            for (file, sequence) in &videos {
+                let mut additional_data = additional_data.clone();
+                if let Some(sequence) = sequence {
+                    // As the GUI asks for it: the frame rate the frames record, otherwise the last one entered
+                    let fps = opts.image_sequence_fps
+                        .or_else(|| Some(rendering::image_sequence_frame_rate(&path_to_url(&sequence.first_frame))).filter(|x| *x > 0.0))
+                        .unwrap_or_else(|| settings::get_f64("imageSequenceFps", 30.0));
+                    log::info!("Image sequence {} from frame {} at {} fps", file, sequence.start, fps);
+                    additional_data["image_sequence_start"] = sequence.start.into();
+                    additional_data["image_sequence_fps"] = fps.into();
+                }
                 queue.add_file(path_to_url(file), path_to_url(&gyro_file), additional_data.to_string());
             }
             if queue.jobs_added.is_empty() {
@@ -604,6 +663,40 @@ fn detect_types(all_files: &[String]) -> (Vec<String>, Vec<String>, Vec<String>)
         }
     }
     (videos, lens_profiles, presets)
+}
+
+/// An image sequence among the input files: its frames as FFmpeg's image2 demuxer reads them (`A001_%06d.dng`), and the number
+/// and path of the first one
+struct ImageSequence {
+    pattern: String,
+    start: usize,
+    first_frame: String,
+}
+impl ImageSequence {
+    /// The image sequence of PNG, JPEG, EXR or DNG images `file` is: as the GUI finds it (`VideoArea.qml:detectImageSequence`), a
+    /// frame numbered like the 4 files after it, which the sequence starts with. Or the frames' pattern (`%06d`, `FramePath`), with
+    /// the lowest one there
+    fn detect(file: &str) -> Option<Self> {
+        use fpvflow_core::filesystem::FramePath;
+        let (stem, ext) = file.rsplit_once('.')?;
+        if !["png", "jpg", "exr", "dng"].iter().any(|x| ext.eq_ignore_ascii_case(x)) { return None; }
+
+        // FFmpeg's start_number is an int
+        let numbers = 0..=i32::MAX as usize;
+        if let Some(frames) = FramePath::parse(file) {
+            let folder = std::path::Path::new(file).parent()?.to_string_lossy().to_string();
+            let start = frames.find(&numbers, &path_to_url(&folder), &std::sync::atomic::AtomicBool::new(false))?.into_iter().find(|x| x.1)?.0;
+            return Some(Self { pattern: file.to_owned(), start, first_frame: frames.frame(start) });
+        }
+        let prefix = stem.trim_end_matches(|x: char| x.is_ascii_digit());
+        let digits = &stem[prefix.len()..];
+        let start = digits.parse::<usize>().ok().filter(|x| numbers.contains(x))?;
+        // A % in the rest of the path is one for FFmpeg too
+        let pattern = format!("{}%0{}d.{ext}", prefix.replace('%', "%%"), digits.len());
+        let frames = FramePath::parse(&pattern)?;
+        if !(start + 1..start + 5).all(|n| std::path::Path::new(&frames.frame(n)).exists()) { return None; }
+        Some(Self { pattern, start, first_frame: file.to_owned() })
+    }
 }
 
 fn parse_type_and_path(value: &str) -> Option<(usize, String)> { // "3:camera.json" -> (3, "camera.json")
@@ -690,7 +783,7 @@ fn setup_defaults(stab: &Arc<StabilizationManager>, queue: &mut RenderQueue) -> 
             "every_nth_frame":    1,
             "time_per_syncpoint": 1,
             "of_method":          2,
-            "offset_method":      2,
+            "offset_method":      3,
             "auto_sync_points":   true,
         }
     })

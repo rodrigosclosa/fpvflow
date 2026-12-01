@@ -188,7 +188,7 @@ pub fn read_track(path: &Path, cancel_flag: Arc<AtomicBool>) -> io::Result<Attit
 
 fn read_track_with_progress<F: Fn(f64)>(path: &Path, progress: F, cancel_flag: Arc<AtomicBool>) -> io::Result<AttitudeTrack> {
     let file = File::open(path)?;
-    let size = file.metadata()?.len() as usize;
+    let size = file.metadata()?.len();
     let mut stream = BufReader::with_capacity(512 * 1024, file);
     let mut track = AttitudeTrack::default();
     let mut samples = 0usize;
@@ -732,7 +732,7 @@ mod tests {
     fn telemetry_parser_quat_count(path: &Path) -> usize {
         use telemetry_parser::tags_impl::{ GetWithType, GroupId, TagId, TimeQuaternion };
         let mut file = File::open(path).unwrap();
-        let size = file.metadata().unwrap().len() as usize;
+        let size = file.metadata().unwrap().len();
         let input = telemetry_parser::Input::from_stream(&mut file, size, path, |_| (), Arc::new(AtomicBool::new(false))).unwrap();
         let mut count = 0;
         for info in input.samples.as_ref().unwrap() {

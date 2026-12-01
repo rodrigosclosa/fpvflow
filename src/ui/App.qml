@@ -103,7 +103,7 @@ Rectangle {
 
     FileDialog {
         id: fileDialog;
-        property var extensions: [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "gyroflow", "png", "jpg", "exr", "dng", "braw", "r3d", "nev" ];
+        property var extensions: [ "mp4", "mov", "mxf", "mkv", "webm", "insv", "gyroflow", "png", "jpg", "exr", "dng", "braw", "r3d", "nev", "crm" ];
 
         title: qsTr("Choose a video file")
         nameFilters: Qt.platform.os == "android"? undefined : [qsTr("Video files") + " (*." + extensions.concat(extensions.map(x => x.toUpperCase())).join(" *.") + ")"];
@@ -116,12 +116,15 @@ Rectangle {
     property url pendingOpenFileOrg: openFileOnStart;
     property url pendingOpenFile: pendingOpenFileOrg;
     onPendingOpenFileOrgChanged: { pendingOpenFile = pendingOpenFileOrg; onItemLoaded(); }
+    // The files Gyroflow was started with, when "Default CLI behavior" in the Advanced settings isn't to render them.
+    // Copied to a JavaScript array: the list itself becomes an empty one where a list<url> is expected
+    property var pendingOpenFiles: [...openFilesOnStart];
     Connections {
         target: filesystem;
         function onUrl_opened(url: url): void { pendingOpenFileOrg = ""; pendingOpenFileOrg = url; }
     }
     function onItemLoaded(): void {
-        if (window.vidInfo && window.stab && window.exportSettings && window.sync && window.motionData && pendingOpenFile.toString()) {
+        if (window.vidInfo && window.stab && window.exportSettings && window.sync && window.motionData && window.lensProfile && window.advanced && (pendingOpenFile.toString() || pendingOpenFiles.length)) {
             pendingFileLoadTimer.start();
         }
         tabs.updateHeights();
@@ -134,6 +137,19 @@ Rectangle {
             if (pendingOpenFile.toString()) {
                 videoArea.loadFile(pendingOpenFile);
                 pendingOpenFile = "";
+            }
+            if (pendingOpenFiles.length) {
+                if (addToQueueOnStart) {
+                    // The render queue loads on its own
+                    if (!videoArea.queue) { restart(); return; }
+                    // Rendered next to the original files, as the command line does
+                    videoArea.queue.dt.add("", pendingOpenFiles);
+                    videoArea.queue.shown = true;
+                } else {
+                    // As files dropped on the window
+                    videoArea.loadMultipleFiles(pendingOpenFiles, false);
+                }
+                pendingOpenFiles = [];
             }
         }
     }
@@ -317,7 +333,7 @@ Rectangle {
 
                         function render(): void {
                             const fname = vidInfo.item.filename.toLowerCase();
-                            if (fname.endsWith('.braw') || ((fname.endsWith('.r3d') || fname.endsWith('.nev')) && !controller.find_redline()) || fname.endsWith('.dng')) {
+                            if (fname.endsWith('.braw') || fname.endsWith('.crm') || ((fname.endsWith('.r3d') || fname.endsWith('.nev')) && !controller.find_redline()) || fname.endsWith('.dng')) {
                                 messageBox(Modal.Info, qsTr("This format is not available for rendering.\nThe recommended workflow is to export project file and use one of [video editor plugins] (%1).").replace(/\[(.*?)\]/, '<a href="https://gyroflow.xyz/download#plugins"><font color="' + styleTextColor + '">$1</font></a>').arg("DaVinci Resolve, Adobe Premiere/Ae, Final Cut Pro"), [
                                     { text: qsTr("Ok"), accent: true }
                                 ]);
@@ -335,6 +351,13 @@ Rectangle {
                                 messageBox(Modal.Warning, qsTr("There are no sync points present, your result will be incorrect. Are you sure you want to render this file?"), [
                                     { text: qsTr("Yes"), clicked: () => { allowSync = true; renderBtn.render(); }},
                                     { text: qsTr("No"), accent: true },
+                                ]);
+                                return;
+                            }
+                            const overwrittenInput = controller.output_overwrites_input(outputFile.folderUrl, outputFile.filename, window.exportSettings.outCodec);
+                            if (overwrittenInput) {
+                                messageBox(Modal.Error, qsTr("Rendering to this output would write over %1, which it's rendered from. Choose another name or folder for the output.").arg(overwrittenInput), [
+                                    { text: qsTr("Ok"), accent: true }
                                 ]);
                                 return;
                             }
@@ -776,11 +799,17 @@ Rectangle {
         if (text.startsWith("file_exists:")) {
             return qsTr("Output file already exists, do you want to overwrite it?");
         }
+        if (text.startsWith("camera_tracks:")) {
+            return qsTr("Not all of the camera's tracks and metadata could be copied to the output:") + "\n" + text.substring(14);
+        }
         if (text.startsWith("uses_cpu")) {
             return qsTr("GPU encoder failed to initialize and rendering is done on the CPU, which is much slower.\nIf you have a modern device, latest GPU drivers and you think this shouldn't happen, report this on GitHub including gyroflow.log file.");
         }
         if (text.includes("hevc") && text.includes("-12912")) {
             return qsTr("Your GPU doesn't support H.265/HEVC encoding, try to use H.264/AVC or disable GPU encoding in Export settings.");
+        }
+        if (text.includes("No working encoder for AV1")) {
+            return qsTr("Your GPU can't encode AV1. AV1 encoding requires NVIDIA GeForce RTX 40, AMD Radeon RX 7000, Intel Arc or a newer GPU.\nIf your computer has more than one GPU, select another one in \"Device for rendering\" in the advanced export settings.");
         }
         if (text.includes("failed to decode picture") && text.includes("-12909")) {
             return qsTr("GPU decoder failed to decode this file. Disable GPU decoding in \"Advanced\" and try again.") + "\n\n" + text;

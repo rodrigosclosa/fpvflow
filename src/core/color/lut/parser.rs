@@ -80,7 +80,7 @@ pub fn parse_cube(url: &str) -> Result<Lut, LutParseError> {
     let size = file.size;
     let text = {
         use std::io::Read;
-        let mut buf = String::with_capacity(size);
+        let mut buf = String::with_capacity(size as usize);
         file.get_file()
             .read_to_string(&mut buf)
             .map_err(|e| LutParseError::Io(e.to_string()))?;
