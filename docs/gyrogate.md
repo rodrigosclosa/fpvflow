@@ -106,8 +106,7 @@ For each false rotation, the repair removes the burst, compensates the camera's 
 it, and smooths the result. Where the single-axis tremor piles up, it smooths that axis only
 (low pass at 8 Hz), fading in and out over about half a second; the other axes and the calm parts
 of the clip are not touched. Clips with neither are left untouched. The repair runs on
-the motion data before the other motion data filters, such as **Glitch filtering** and the
-**Low pass filter**.
+the motion data before the other motion data filters, such as the **Low pass filter**.
 
 You can turn the checkbox on yourself on any O4 or O4 Pro clip that has the 1 kHz attitude data,
 or off if you want to compare.

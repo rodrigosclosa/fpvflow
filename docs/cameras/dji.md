@@ -23,7 +23,7 @@ open the clip, check the preview, export.
 
 ## Supported models
 
-Following the Gyroflow 1.6.3 list:
+Following the Gyroflow 1.7.1 list:
 
 | Group | Models |
 |:------|:-------|
@@ -31,6 +31,7 @@ Following the Gyroflow 1.6.3 list:
 | FPV drones | Avata, Avata 2 |
 | Action cameras | Action 2, 4, 5 and 6, Nano |
 | Drones | Neo, Neo 2 |
+| 360 cameras | Osmo 360, Avata 360: motion data only. Open a playable copy as the video and load the original in **Motion data** with **Open file**. |
 
 Other DJI products that store the same kind of metadata may load as well. Open a test clip and
 check **Contains gyro** in **Video information**.

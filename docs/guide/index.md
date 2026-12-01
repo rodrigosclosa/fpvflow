@@ -9,7 +9,7 @@ nav_order: 4
 # Guide
 
 The pages in this section explain how the stabilization side of FPVFlow works. FPVFlow keeps the
-Gyroflow 1.6.3 engine and interface, so most of what is described here is shared with Gyroflow.
+Gyroflow 1.7.1 engine and interface, so most of what is described here is shared with Gyroflow.
 Where FPVFlow adds something, the guide points to the page about it.
 
 | Page | What it covers |

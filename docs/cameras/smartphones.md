@@ -15,7 +15,7 @@ stabilize the phone's own video, or the video of another camera the phone is str
 
 ## Supported apps
 
-Following the Gyroflow 1.6.3 list:
+Following the Gyroflow 1.7.1 list:
 
 | Platform | Apps |
 |:---------|:-----|

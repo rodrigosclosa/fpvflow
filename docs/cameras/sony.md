@@ -17,7 +17,7 @@ profile for it, either from that metadata or from the lens database.
 
 ## Supported models
 
-Following the Gyroflow 1.6.3 list: a1, a7C, a7R V, a7 IV, a7S III, a9 II, a9 III, a6700, FX3,
+Following the Gyroflow 1.7.1 list: a1, a7C, a7R V, a7 IV, a7S III, a9 II, a9 III, a6700, FX3,
 FX6, FX9, RX0 II, RX100 VII, ZV-1, ZV-E10, ZV-E10 II and ZV-E1. Files can be `.mp4`, `.mov` or
 `.mxf`.
 

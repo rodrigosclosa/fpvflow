@@ -141,7 +141,7 @@ logs:
 
 - **Low pass filter** smooths high-frequency noise from props and motors. Lower cutoff values mean
   more filtering.
-- **Glitch filtering** detects and repairs short bursts of corrupt gyro samples.
+- **Optical correction** measures the rotation from the video and corrects the log where vibration got it wrong.
 - **Gyro bias** removes a constant drift. Right-click the timeline on a section where the camera is
   still and choose **Estimate gyro bias here** to fill it in. It averages the gyro over about
   0.4 seconds around that point, so do it after syncing and on a moment with no motion at all.

@@ -18,7 +18,7 @@ Gyro-based video stabilization for FPV pilots, with colour grading and external 
 
 ---
 
-**FPVFlow is a free, open-source fork of [Gyroflow](https://github.com/gyroflow/gyroflow) 1.6.3 built for FPV pilots.** It stabilizes your flight footage from the camera's own gyro data, exactly like Gyroflow, and adds three things FPV footage needs: a repair for the **DJI O4 "Gyrogate"** false rotations, **colour grading with `.cube` LUTs** applied during the export, and an **external audio track** (a DJI Mic, a recorder on the pilot) that **syncs to the video automatically**. One pass, one file, ready to post.
+**FPVFlow is a free, open-source fork of [Gyroflow](https://github.com/gyroflow/gyroflow) 1.7.1 built for FPV pilots.** It stabilizes your flight footage from the camera's own gyro data, exactly like Gyroflow, and adds three things FPV footage needs: a repair for the **DJI O4 "Gyrogate"** false rotations, **colour grading with `.cube` LUTs** applied during the export, and an **external audio track** (a DJI Mic, a recorder on the pilot) that **syncs to the video automatically**. One pass, one file, ready to post.
 
 It runs on Windows, macOS (Apple Silicon and Intel) and Linux, and is licensed under GPL-3.0.
 
@@ -53,7 +53,7 @@ Import a WAV, M4A, MP3, FLAC or AAC file and FPVFlow embeds it in the stabilized
 
 ## Everything Gyroflow does
 
-FPVFlow adds to Gyroflow rather than replacing it. Everything from Gyroflow 1.6.3 still works, including:
+FPVFlow adds to Gyroflow rather than replacing it. Everything from Gyroflow 1.7.1 still works, including:
 
 - Real-time preview and GPU-accelerated rendering
 - Rolling shutter correction and lens correction, with the built-in lens profile database

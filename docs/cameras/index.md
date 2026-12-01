@@ -35,7 +35,7 @@ Three things decide how well a clip stabilizes:
   Many cameras write it into the file, or FPVFlow finds it in the built-in database; otherwise you
   can search for one or calibrate your own.
 
-FPVFlow reads motion data with the same library as Gyroflow 1.6.3, so every camera Gyroflow
+FPVFlow reads motion data with the same library as Gyroflow 1.7.1, so every camera Gyroflow
 supports works the same way here.
 
 ## Check what a clip contains

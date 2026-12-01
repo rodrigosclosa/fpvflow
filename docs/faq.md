@@ -15,7 +15,7 @@ nav_order: 11
 
 ## Which cameras does FPVFlow work with?
 
-Every camera and gyro source that Gyroflow 1.6.3 supports. For FPV that includes:
+Every camera and gyro source that Gyroflow 1.7.1 supports. For FPV that includes:
 
 - **DJI:** O3 and O4 Air Unit, Avata, Avata 2, Action 2/4/5/6, Neo, Neo 2
 - **GoPro:** HERO 5 and later, including clips recorded with HyperSmooth on (HERO 8 and later)
@@ -39,6 +39,8 @@ FPVFlow handles it for you:
 
 {: .note }
 The repair removes most of the false motion, not all of it. The real fix has to come from a DJI firmware update.
+
+If jolts remain after the repair, try **Optical correction** in the same panel (from Gyroflow 1.7). It measures the camera rotation from the image and corrects the motion data where they disagree. See [Gyro filtering]({{ '/technical/filtering.html#optical-correction' | relative_url }}).
 
 On O4 Pro units with the original MP66 gyro the repair stays off by default: the short jolts found there are usually real knocks, such as setting the drone down. If the clip is not affected and still looks wrong, check the lens profile and the synchronization; the [Gyroflow documentation](https://docs.gyroflow.xyz) covers both.
 
@@ -103,13 +105,13 @@ Please do not take FPVFlow problems to the Gyroflow project. Its Discord and iss
 
 ## What is the difference between FPVFlow and Gyroflow?
 
-FPVFlow is a fork of Gyroflow 1.6.3. The stabilization engine, the lens profile database and the `.gyroflow` project format are Gyroflow's, unchanged. FPVFlow adds three features that do not exist upstream:
+FPVFlow is a fork of Gyroflow 1.7.1. The stabilization engine, the lens profile database and the `.gyroflow` project format are Gyroflow's, unchanged. FPVFlow adds three features that do not exist upstream:
 
 - The [DJI O4 Gyrogate repair]({{ '/gyrogate.html' | relative_url }})
 - [Colour grading with `.cube` LUTs]({{ '/colour-grading.html' | relative_url }}) applied during the export
 - An [external audio track]({{ '/external-audio.html' | relative_url }}) with automatic synchronization
 
-FPVFlow numbers its own versions from 1.0.0. To see which app you are running, check the version in the app: FPVFlow shows "v1.0.x · based on Gyroflow 1.6.3". Both apps can be installed side by side and share lens profiles and preferences.
+FPVFlow numbers its own versions from 1.0.0. To see which app you are running, check the version in the app: FPVFlow shows "v1.0.x · based on Gyroflow 1.7.1". Both apps can be installed side by side and share lens profiles and preferences.
 
 FPVFlow is built for Windows, macOS and Linux only. On Android and iOS, use Gyroflow.
 

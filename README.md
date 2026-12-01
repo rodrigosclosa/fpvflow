@@ -28,14 +28,14 @@
       <img src="https://img.shields.io/github/license/rodrigosclosa/fpvflow" alt="License">
     </a>
     <a href="https://github.com/gyroflow/gyroflow">
-      <img src="https://img.shields.io/badge/fork%20of-Gyroflow%201.6.3-blue" alt="Fork of Gyroflow 1.6.3">
+      <img src="https://img.shields.io/badge/fork%20of-Gyroflow%201.7.1-blue" alt="Fork of Gyroflow 1.7.1">
     </a>
   </p>
 </p>
 
 ## About the project
 
-**FPVFlow is a fork of [Gyroflow](https://github.com/gyroflow/gyroflow) 1.6.3**, with extra tools
+**FPVFlow is a fork of [Gyroflow](https://github.com/gyroflow/gyroflow) 1.7.1**, with extra tools
 aimed at FPV pilots. Everything Gyroflow does, it still does - this adds to it rather than
 replacing it.
 
@@ -44,8 +44,8 @@ Modern cameras record that data internally (GoPro, Sony, Insta360, DJI and other
 application uses it to stabilize the footage precisely. It can also read gyro data from an
 external source, such as a Betaflight blackbox log.
 
-FPVFlow starts its own version numbering at **1.0.0**. The upstream version it forked from
-(1.6.3) stays visible in the app and in this README, because the lens profiles, the `.gyroflow`
+FPVFlow starts its own version numbering at **1.0.0**. The Gyroflow version it is based on
+(now 1.7.1) stays visible in the app and in this README, because the lens profiles, the `.gyroflow`
 project format and the [Gyroflow documentation](https://docs.gyroflow.xyz) all still apply.
 
 > **This is not an official Gyroflow release.** Please do not report FPVFlow bugs to the Gyroflow
@@ -157,7 +157,7 @@ vadimbryl, with ideas from [DJIFix](https://github.com/parhipov/DJIFix) and
 
 ## Features inherited from Gyroflow
 
-Everything below comes from Gyroflow 1.6.3 and works unchanged in FPVFlow.
+Everything below comes from Gyroflow 1.7.1 and works unchanged in FPVFlow.
 
 - Real-time preview, parameter adjustments and all calculations
 - GPU processing and rendering, all algorithms fully multi-threaded
@@ -298,7 +298,7 @@ else specific to this fork - open an issue [here](https://github.com/rodrigosclo
 **Please do not take FPVFlow problems to the Gyroflow project.** Their Discord and issue tracker
 are for the official application, and its maintainers did not build this fork and cannot support
 it. If you are unsure which one you are using, check the version in the app: FPVFlow shows
-"v1.0.x · based on Gyroflow 1.6.3".
+"v1.0.x · based on Gyroflow 1.7.1".
 
 For questions about stabilization itself - lens profiles, gyro sources, synchronization - the
 [Gyroflow documentation](https://docs.gyroflow.xyz) applies unchanged and is excellent.

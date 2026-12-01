@@ -45,7 +45,7 @@ not available for rendering. Use the project workflow below instead.
 
 ## RED
 
-RED cameras that log motion data store it in the `.R3D` file. The Gyroflow 1.6.3 list names the
+RED cameras that log motion data store it in the `.R3D` file. The Gyroflow 1.7.1 list names the
 RED V-RAPTOR and KOMODO. The motion data is aligned with the frames, so no synchronization is
 needed when you open the `.R3D` itself.
 
@@ -77,6 +77,12 @@ Without REDline, R3D cannot be rendered from FPVFlow; use the project workflow b
   point where the camera sat still.
 - **Rolling shutter.** The KOMODO has a global shutter, so **Rolling shutter correction** is not
   needed for it.
+
+## Canon Cinema RAW Light
+
+Gyroflow 1.7.1 plays Canon `.crm` clips with the Canon RAW SDK. FPVFlow does not include that
+playback: open a playable copy of the clip as the video, and load the original `.crm` in
+**Motion data** with **Open file** to use its motion data.
 
 ## The project workflow for RAW
 

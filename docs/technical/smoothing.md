@@ -44,6 +44,7 @@ The algorithm is picked from the drop-down at the top of the **Stabilization** p
 | Algorithm | What it does | Use it for |
 |:----------|:-------------|:-----------|
 | **Default** | Smoothing that adapts to how fast the camera rotates. | Almost everything, and every FPV clip as a starting point. |
+| **Optimal path** | Plans the camera path for the whole clip at once, as smooth as the zoom limit allows. | Removing the most shake at a given zoom; it never lags behind pans. |
 | **Plain 3D** | Smoothing with one fixed strength for the whole clip. | Steady cruising where you want a predictable, uniform feel. |
 | **Fixed camera** | The virtual camera points in one fixed direction. | Tripod-like shots from a hovering or handheld camera. |
 | **No smoothing** | The virtual camera follows the real one exactly. | Correcting only the lens, the rolling shutter or the horizon. |
@@ -100,6 +101,16 @@ of the orientation, run forward and backward.
 
 Because the strength never adapts, a value that looks good in a calm section can need a lot of
 zoom during a fast move. The **Zoom limit** described below helps with that.
+
+## Optimal path
+
+New in Gyroflow 1.7. Instead of smoothing sample by sample, it solves the path of the virtual
+camera for the whole clip at once, as smooth as the crop at the zoom limit allows at every frame.
+At the same zoom it removes much more shake than **Default**, it never lags behind a pan, and it
+keeps the frame inside the zoom limit by itself (**Keep within zoom limit**, on by default).
+
+**Smoothness** sets how strong the smoothing is, and **Per axis** gives pitch, yaw and roll their
+own values. It has a different feel from **Default**, so try both on your footage.
 
 ## Fixed camera
 

@@ -31,7 +31,7 @@ normally work through them:
 | Bottom bar | **Output path:**, the export button and the **Render queue** button |
 
 **External audio** and **Color** are FPVFlow panels, and so is the Gyrogate section inside
-**Motion data**. Everything else works exactly as in Gyroflow 1.6.3.
+**Motion data**. Everything else works exactly as in Gyroflow 1.7.1.
 
 {: .note }
 FPVFlow reads lens profiles and preferences from the same folder as Gyroflow, so an existing
@@ -108,7 +108,7 @@ the clip contains. When the clip is affected, the **Motion data** panel opens by
 The [Gyrogate page]({{ '/gyrogate.html' | relative_url }}) explains the repair, the
 **Sensitivity** slider and **Save corrected copy**.
 
-The other filters in this panel (**Low pass filter**, **Median filter**, **Glitch filtering**) come
+The other filters in this panel (**Low pass filter**, **Median filter**, **Optical correction**) come
 from Gyroflow and are not needed for most clips.
 
 ## 4. Synchronize

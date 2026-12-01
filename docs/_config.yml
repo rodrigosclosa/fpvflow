@@ -38,7 +38,7 @@ gh_edit_source: docs
 gh_edit_view_mode: edit
 
 footer_content: >-
-  FPVFlow is a fork of <a href="https://github.com/gyroflow/gyroflow">Gyroflow</a> 1.6.3, licensed
+  FPVFlow is a fork of <a href="https://github.com/gyroflow/gyroflow">Gyroflow</a> 1.7.1, licensed
   under GPL-3.0. Not an official Gyroflow release - all credit for the stabilization engine belongs
   to the Gyroflow authors.
 

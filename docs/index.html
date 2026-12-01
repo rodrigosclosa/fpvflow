@@ -189,6 +189,27 @@ description: >-
   .card h3 { margin: 0 0 6px; font-size: 17px; }
   .card p { margin: 0; color: var(--muted); font-size: 15px; }
 
+  /* Upstream sync highlight */
+  .upstream { padding: 56px 0 8px; }
+  .sync {
+    display: grid; grid-template-columns: 240px 1fr; gap: 36px; align-items: center;
+    max-width: 1040px; margin: 0 auto; padding: 32px 36px;
+    border: 1px solid rgba(34, 211, 238, 0.35); border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(34, 211, 238, 0.10), rgba(34, 211, 238, 0.02) 60%), var(--card);
+  }
+  .sync-version { text-align: center; padding-right: 36px; border-right: 1px solid var(--line); }
+  .sync-version .label { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .sync-version .num { display: block; font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: var(--accent); margin: 8px 0 10px; }
+  .sync-version .date { color: var(--muted); font-size: 13px; }
+  .sync-status { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+  .sync-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18); }
+  .sync h2 { margin: 8px 0 10px; font-size: clamp(24px, 3vw, 32px); }
+  .sync p { margin: 0 0 16px; color: var(--muted); }
+  .sync ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+  .sync li { position: relative; padding-left: 22px; font-size: 15px; }
+  .sync li::before { content: "\2713"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+  .sync-links { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; }
+
   /* Download */
   .dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .dl .card { display: flex; flex-direction: column; gap: 10px; }
@@ -218,6 +239,9 @@ description: >-
     .feature, .compare { grid-template-columns: 1fr; gap: 28px; }
     .feature.reverse .feature-text { order: 0; }
     .grid, .dl { grid-template-columns: 1fr; }
+    .sync { grid-template-columns: 1fr; gap: 24px; padding: 28px 22px; }
+    .sync-version { padding: 0 0 24px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .sync ul { grid-template-columns: 1fr; }
     .nav-links a.hide-sm { display: none; }
     .hero { padding-top: 56px; }
   }
@@ -245,7 +269,7 @@ description: >-
   <section class="hero">
     <div class="wrap">
       <a class="badge" href="https://github.com/rodrigosclosa/fpvflow/releases/latest">
-        <b id="version">New release</b> DJI O4 Gyrogate repair is here
+        <b id="version">New release</b> Now on Gyroflow 1.7.1
       </a>
       <h1>Gyro stabilization <span>built for FPV pilots</span></h1>
       <p class="lead">
@@ -264,7 +288,7 @@ description: >-
         <a href="https://github.com/rodrigosclosa/fpvflow/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/rodrigosclosa/fpvflow/total?label=downloads&color=22d3ee&style=flat-square&labelColor=151a20"></a>
         <a href="https://github.com/rodrigosclosa/fpvflow/commits/fpvflow"><img alt="Last commit" src="https://img.shields.io/github/last-commit/rodrigosclosa/fpvflow/fpvflow?label=last%20commit&style=flat-square&labelColor=151a20"></a>
         <a href="https://github.com/rodrigosclosa/fpvflow/blob/fpvflow/LICENSE"><img alt="License" src="https://img.shields.io/github/license/rodrigosclosa/fpvflow?color=9aa6b2&style=flat-square&labelColor=151a20"></a>
-        <a href="https://github.com/gyroflow/gyroflow"><img alt="Based on Gyroflow 1.6.3" src="https://img.shields.io/badge/based%20on-Gyroflow%201.6.3-0ea5c4?style=flat-square&labelColor=151a20"></a>
+        <a href="https://github.com/gyroflow/gyroflow"><img alt="Based on Gyroflow 1.7.1" src="https://img.shields.io/badge/based%20on-Gyroflow%201.7.1-0ea5c4?style=flat-square&labelColor=151a20"></a>
       </div>
       <div class="mac-note">
         <b>First launch on macOS:</b> FPVFlow is not signed by Apple, so macOS blocks it the first time.
@@ -295,6 +319,34 @@ description: >-
       </div>
     </div>
   </div>
+
+  <section class="upstream" id="gyroflow">
+    <div class="wrap">
+      <div class="sync">
+        <div class="sync-version">
+          <span class="label">Gyroflow engine</span>
+          <span class="num">1.7.1</span>
+          <span class="date">the latest release, 20 Nov 2026</span>
+        </div>
+        <div>
+          <span class="sync-status">Up to date with Gyroflow</span>
+          <h2>The latest Gyroflow, plus the FPV tools</h2>
+          <p>FPVFlow follows Gyroflow's releases. It runs the full Gyroflow 1.7.1 engine, with every upstream fix and feature, and adds the Gyrogate repair, LUT grading and external audio on top.</p>
+          <ul>
+            <li>Optical correction for vibration and bad gyro</li>
+            <li>Optimal path smoothing</li>
+            <li>Horizon lock fixed for FPV and aerobatic flights</li>
+            <li>Faster, more accurate autosync</li>
+          </ul>
+          <div class="sync-links">
+            <a href="https://github.com/gyroflow/gyroflow/releases/tag/v1.7.1">Gyroflow 1.7.1 release notes</a>
+            <a href="https://github.com/gyroflow/gyroflow/releases/tag/v1.7.0">What came in Gyroflow 1.7</a>
+            <a href="{{ '/changelog.html' | relative_url }}">FPVFlow changelog</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section id="features">
     <div class="wrap">
@@ -416,7 +468,7 @@ description: >-
   <section>
     <div class="wrap">
       <div class="center">
-        <div class="kicker">Built on Gyroflow 1.6.3</div>
+        <div class="kicker">Built on Gyroflow 1.7.1</div>
         <h2>Everything Gyroflow does, unchanged</h2>
         <p class="section-lead">FPVFlow adds to Gyroflow rather than replacing it. Its projects, presets and lens profiles work the same.</p>
       </div>
@@ -428,8 +480,11 @@ description: >-
         <div class="card"><h3>Adaptive zoom</h3><p>Dynamic cropping keeps the frame filled with as little zoom as possible.</p></div>
         <div class="card"><h3>Keyframes</h3><p>Change any setting over the length of the clip.</p></div>
         <div class="card"><h3>Render queue</h3><p>Batch your flights and export them in one go.</p></div>
-        <div class="card"><h3>Pro codecs, 10-bit</h3><p>H.264, H.265, ProRes, DNxHD, CineForm and OpenEXR, GPU accelerated.</p></div>
+        <div class="card"><h3>Pro codecs, 10-bit</h3><p>H.264, H.265, AV1, ProRes, DNxHD, CineForm and OpenEXR, GPU accelerated.</p></div>
         <div class="card"><h3>Video editor plugins</h3><p>Stabilize directly in DaVinci Resolve, Premiere, After Effects or Final Cut Pro.</p></div>
+        <div class="card"><h3>Optical correction</h3><p>Measures the rotation from the image and fixes the motion data where vibration or bad gyro got it wrong.</p></div>
+        <div class="card"><h3>Optimal path smoothing</h3><p>Plans the camera path for the whole clip at once: more shake removed at the same zoom.</p></div>
+        <div class="card"><h3>Fast autosync</h3><p>Optical analysis is the new default sync method, quick and accurate.</p></div>
       </div>
     </div>
   </section>
@@ -480,7 +535,7 @@ description: >-
 <footer>
   <div class="wrap foot">
     <div>
-      FPVFlow is a fork of <a href="https://github.com/gyroflow/gyroflow">Gyroflow</a> 1.6.3, licensed under GPL-3.0.<br>
+      FPVFlow is a fork of <a href="https://github.com/gyroflow/gyroflow">Gyroflow</a> 1.7.1, licensed under GPL-3.0.<br>
       Not an official Gyroflow release - all credit for the stabilization engine belongs to the Gyroflow authors.
     </div>
     <nav>

@@ -12,7 +12,7 @@ description: >-
 {: .no_toc }
 
 Besides the brands with their own page, FPVFlow reads motion data from the sources below. They
-all come from the Gyroflow 1.6.3 list, since FPVFlow uses the same reader.
+all come from the Gyroflow 1.7.1 list, since FPVFlow uses the same reader.
 
 1. TOC
 {:toc}
@@ -25,6 +25,9 @@ all come from the Gyroflow 1.6.3 list, since FPVFlow uses the same reader.
 |:-------|:------|
 | Canon C50, C80, C400, EOS R6 Mark III, EOS R5 Mark II | `.mp4`, `.mov` and `.mxf`. Aligned with the frames, no sync needed. |
 | XTRA Edge, Edge Pro | Aligned with the frames, no sync needed. |
+| Z CAM Mark II (E2-M4, E2-S6, E2-F6, E2-F8, E2-M4G, E2-S6G, E2N) | ZRAW (`.zraw`) gives motion data only: open a playable copy as the video. |
+| HOVERAir cameras | |
+| SIGMA fp with the fpSup firmware mod | CinemaDNG image sequences. |
 | Freefly Ember | Aligned with the frames, no sync needed. |
 | Vuze XR | |
 | KanDao QooCam EGO | `.mp4`, `.mov`. |
@@ -46,7 +49,7 @@ Load the log with **Open file** in **Motion data**, then sync with **Auto sync**
 
 ## Other cameras in the Gyroflow list
 
-The Gyroflow 1.6.3 list also names the XTU S2 Pro and S3 Pro. We could not confirm from the
+The Gyroflow 1.7.1 list also names the XTU S2 Pro and S3 Pro. We could not confirm from the
 code where these cameras keep their motion data, so open a test clip first and check
 **Contains gyro** in **Video information**. If it says no, look for a log file next to the video
 and load it in **Motion data**.

@@ -4,8 +4,8 @@ title: Gyro filtering
 parent: Technical details
 nav_order: 3
 description: >-
-  Clean up FPV gyro data in FPVFlow: what makes motion data good or bad, the low pass, median and
-  glitch filters, and the DJI O4 Gyrogate repair that removes false rotations from O4 Pro and O4
+  Clean up FPV gyro data in FPVFlow: what makes motion data good or bad, the low pass and median
+  filters, optical correction, and the DJI O4 Gyrogate repair that removes false rotations from O4 Pro and O4
   Lite clips.
 ---
 
@@ -47,7 +47,8 @@ them so they move as one body, and keep any play out of the camera mount.
 
 ## The filters in the Motion data panel
 
-FPVFlow has three general filters in the **Motion data** panel. Each one is off by default.
+FPVFlow has two general filters in the **Motion data** panel, plus the Gyrogate repair and
+[Optical correction](#optical-correction). Each one is off by default.
 
 Which filters apply depends on the **Integration method** in the same panel. With **None**, the
 stabilization uses the orientation the camera recorded itself (the tooltip reads "Use built-in
@@ -58,7 +59,6 @@ raw gyro and accelerometer samples.
 |:-------|:--------------------------:|:-----------------------------:|
 | **Low pass filter** | Yes | Yes |
 | **Median filter** | Yes | No |
-| **Glitch filtering** | No | Yes |
 | **Remove DJI Gyrogate false rotations** | No | Yes |
 
 All the filters run forward and backward over the clip, so they do not shift the motion in time
@@ -81,26 +81,29 @@ Replaces each sample with the median of its neighbours; the value is the window 
 without blurring the motion around them the way a low pass does. It only works on raw gyro and
 accelerometer data.
 
-### Glitch filtering
+### Optical correction
 
-Some cameras now and then record a short burst of corrupt orientation data: the rotation rate
-swings wildly and rings for a moment, unlike real motion, which follows a trend even when it is
-fast. A low pass would just smear such a burst over its neighbours.
+Some gyros now and then record wrong motion: vibration, a burst of corrupt samples, a gain that
+collapses during a fast roll. **Optical correction**, in the **Motion data** panel, measures the
+camera rotation from the video itself and corrects the motion data wherever the two disagree.
+Click **Analyze** to run it; only the trim range is analyzed, and the line under the button shows
+in how many frames it measured and how large the correction was.
 
-**Glitch filtering** detects these bursts and replaces them with a smooth path between the last
-good sample before and the first good sample after. It compares each sample with the local trend
-and flags the ones that stand out far above the clip's own normal level, then repeats the search
-so that smaller glitches hidden next to big ones are also caught.
+| Setting | What it does |
+|:--------|:-------------|
+| **Strength** | 0 to 100 %, default 50 %. Low values only correct small, fast errors such as vibration. High values also correct large and long errors such as gyro glitches, but follow moving objects in the image more. |
+| **Tracking** | **KLT (corners)** is the most accurate where the image has detail. **DIS (dense flow)** also follows weak detail like clouds or water, but is slower. **GMFlow (AI dense flow)** follows weak detail and fast motion, but is much slower; its model (about 30 MB) is downloaded the first time it is used. |
+| **Correction** | **Per row** also removes vibration within a frame (jello). **Per frame** suits global shutter cameras, frames with large areas without detail, or an unknown rolling shutter time. |
+| **Ignore motion data from the file** | Measures all of the motion from the video instead of correcting the motion data, for when the data is too broken to correct. |
+| **Show/edit tracked points** | Shows the tracked points: green are used, yellow count less, red are rejected. Select points on moving objects (or propellers in the frame) and press Delete to leave them out. |
 
-**Strength** (0 to 100 %, default 50 %) sets how aggressive the detection is. Higher values catch
-weaker and longer bursts and search more times, but are more likely to touch real fast motion.
-Lower values only fix the large, obvious glitches. Regardless of strength, an event that lasts
-longer than about 0.75 to 2.25 seconds (depending on the strength) is treated as possible real
-motion and left alone.
+Optical correction needs a valid lens profile, and the analysis must be run again after the
+settings change.
 
 {: .note }
-**Glitch filtering** is not in Gyroflow 1.6.3; FPVFlow takes it from newer Gyroflow development
-code. Gyroflow 1.6.3 and video editor plugins built from it do not apply it.
+FPVFlow up to 1.0.4 had a **Glitch filtering** option here. Gyroflow 1.7 replaced it with
+**Optical correction**, and FPVFlow followed. A project saved with Glitch filtering on still
+opens; the filter is simply no longer applied.
 
 ### The low pass filter in Synchronization
 
@@ -132,7 +135,7 @@ dedicated repair, **Remove DJI Gyrogate false rotations**, in the **Motion data*
 5. Where one axis carries a dense tremor of small single-axis spikes (many per second, below the
    burst threshold), it low-passes that axis at 8 Hz, fading in and out over about half a second.
 
-The repair runs before glitch filtering and the low pass filter, so they never see the raw
+The repair runs before the low pass filter, so they never see the raw
 bursts. A clip with neither false rotations nor tremor is left completely untouched.
 
 **Sensitivity** sets how small a jump can be and still count as false:

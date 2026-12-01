@@ -17,8 +17,10 @@ when you open the clip.
 
 ## Supported models
 
-Following the Gyroflow 1.6.3 list: ONE R, ONE RS, SMO 4K, GO, GO 2, GO 3, GO 3S, GO Ultra, Ace,
-Ace Pro, and the Caddx Peanut. Both `.mp4` and `.insv` files open directly.
+Following the Gyroflow 1.7.1 list: ONE R, ONE RS, SMO 4K, GO, GO 2, GO 3, GO 3S, GO Ultra, Ace,
+Ace Pro, and the Caddx Peanut. Both `.mp4` and `.insv` files open directly. The X5 and the
+Antigravity A1 give motion data only: open a playable copy as the video and load the original in
+**Motion data** with **Open file**.
 
 The GO series and the Peanut are popular on small FPV quads, where a full-size action camera is
 too heavy.

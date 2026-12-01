@@ -90,7 +90,7 @@ README.
 | **Frame offset** | Appears with the previous option. Shifts the video by whole frames against the motion data. |
 | **Low pass filter** | Smooths high-frequency noise out of the gyro data. The cutoff is in Hz (50 Hz when you first enable it); a lower cutoff filters more. Useful for noisy blackbox logs. |
 | **Median filter** | Removes isolated spikes, over a window of samples. |
-| **Glitch filtering** | Finds and repairs short bursts of corrupt gyro samples. **Strength** (default 50%) sets how aggressive the detection is; too high may also flatten real fast moves. |
+| **Optical correction** | Measures the camera rotation from the video with **Analyze** and corrects the motion data where they disagree, for vibration or gyro glitches. **Strength** (default 50%) sets how large an error it corrects. See [Gyro filtering]({{ '/technical/filtering.html' | relative_url }}). |
 | **Rotation** | Rotates the motion data relative to the camera, in **Pitch**, **Roll** and **Yaw**. For blackbox data, set **Pitch** to the camera's uptilt angle. Right-click the checkbox for **Separate accelerometer rotation**, which adds an **Accelerometer rotation** with its own angles. |
 | **Gyro bias** | Subtracts a constant rotation rate per axis (°/s). Filled in by **Estimate gyro bias here** in the timeline menu. |
 | **IMU orientation** | How the gyro axes map to the camera axes, as three letters: uppercase is positive, lowercase negative (for example `zYX`). Usually detected; **Guess IMU orientation here** in the timeline menu can find it. |

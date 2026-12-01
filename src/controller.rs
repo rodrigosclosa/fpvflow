@@ -2842,7 +2842,7 @@ impl Controller {
         });
         core::run_threaded(move || {
             // This fork's own releases, not the upstream ones. FPVFlow numbers
-            // from 1.0.0 while Gyroflow is at 1.6.3, so checking upstream offered
+            // from 1.0.0 while Gyroflow is at 1.7, so checking upstream offered
             // an "update" to a different application on every launch.
             if let Ok(Ok(body)) = ureq::get("https://api.github.com/repos/rodrigosclosa/fpvflow/releases").call().map(|x| x.into_body().read_to_string()) {
                 if let Ok(v) = serde_json::from_str(&body) as serde_json::Result<serde_json::Value> {

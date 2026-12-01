@@ -17,6 +17,39 @@ Windows, macOS and Linux.
 
 ---
 
+## 1.0.5
+
+[Release page](https://github.com/rodrigosclosa/fpvflow/releases/tag/v1.0.5){: .btn .btn-primary }
+
+### Now on Gyroflow 1.7.1
+
+FPVFlow now runs the full engine of [Gyroflow 1.7.1](https://github.com/gyroflow/gyroflow/releases/tag/v1.7.1),
+the latest Gyroflow release (20 November 2026). Everything from
+[Gyroflow 1.7](https://github.com/gyroflow/gyroflow/releases/tag/v1.7.0) comes in, with the
+Gyrogate repair, LUT grading and external audio working as before. The highlights for FPV:
+
+- **Optical correction** in **Motion data**: measures the camera rotation from the image and
+  corrects the motion data where vibration or a bad gyro got it wrong. See
+  [Gyro filtering]({{ '/technical/filtering.html#optical-correction' | relative_url }}).
+- **Optimal path** smoothing: plans the camera path for the whole clip at once and removes more
+  shake at the same zoom. See [Smoothing algorithms]({{ '/technical/smoothing.html#optimal-path' | relative_url }}).
+- **Horizon lock** no longer drifts in clips with a lot of motion, such as FPV and aerobatic
+  flights.
+- **Autosync** uses the new, faster **Optical analysis** method by default.
+- New cameras and formats, AV1 export, **Output projection** for very wide lenses, and many fixes.
+
+### Glitch filtering is replaced by Optical correction
+
+Gyroflow 1.7 removed **Glitch filtering** in favour of **Optical correction**, and FPVFlow
+follows. Projects saved with Glitch filtering on still open, without the filter.
+
+### Not included
+
+Gyroflow 1.7.1 can play Canon Cinema RAW Light (`.crm`) clips. FPVFlow does not include that
+playback yet: open a playable copy and load the `.crm` in **Motion data** for its motion data.
+
+---
+
 ## 1.0.4
 
 [Release page](https://github.com/rodrigosclosa/fpvflow/releases/tag/v1.0.4){: .btn .btn-primary }

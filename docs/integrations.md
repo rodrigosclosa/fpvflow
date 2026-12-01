@@ -78,9 +78,9 @@ adds are not part of the plugins:
 | [Gyrogate repair]({{ '/gyrogate.html' | relative_url }}) setting in the project | No. Use the corrected copy below. |
 
 {: .note }
-FPVFlow's engine also includes a few Gyroflow features that are newer than Gyroflow 1.6.3:
-**Glitch filtering**, and **Automatic lock** and **Lock pitch angle** for horizon lock. Whether
-the plugin applies them depends on the plugin version; an older plugin may not. See
+FPVFlow's engine is Gyroflow 1.7.1. Settings that are new in Gyroflow 1.7, such as **Optimal
+path** smoothing, **Automatic lock** and **Lock pitch angle** for horizon lock, or **Optical
+correction**, need a Gyroflow 1.7 plugin; an older plugin may ignore them. See
 [Technical details]({{ '/technical/' | relative_url }}).
 
 ### DJI O4 clips with Gyrogate

@@ -184,7 +184,7 @@ Rectangle {
                 // What this is and where it came from. The fork keeps the
                 // upstream version it branched from visible on purpose: the lens
                 // profiles, the .gyroflow format and the docs all still line up
-                // with Gyroflow 1.6.3, so someone reading a bug report needs both
+                // with Gyroflow 1.7.1, so someone reading a bug report needs both
                 // numbers.
                 BasicText {
                     width: parent.width;
@@ -193,7 +193,7 @@ Rectangle {
                     font.pixelSize: 11 * dpiScale;
                     opacity: 0.6;
                     text: qsTr("Gyroflow enhanced for FPV pilots") + "\n"
-                        + qsTr("v%1 · based on Gyroflow %2").arg(Qt.application.version).arg("1.6.3");
+                        + qsTr("v%1 · based on Gyroflow %2").arg(Qt.application.version).arg("1.7.1");
                 }
                 Hr { }
             }
