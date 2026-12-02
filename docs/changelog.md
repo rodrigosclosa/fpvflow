@@ -17,9 +17,9 @@ Windows, macOS and Linux.
 
 ---
 
-## 1.0.5
+## 1.1.0
 
-[Release page](https://github.com/rodrigosclosa/fpvflow/releases/tag/v1.0.5){: .btn .btn-primary }
+[Release page](https://github.com/rodrigosclosa/fpvflow/releases/tag/v1.1.0){: .btn .btn-primary }
 
 ### Now on Gyroflow 1.7.1
 
