@@ -12,8 +12,8 @@ on:
 jobs:
   build:
     name: Gyroflow for macOS (unsigned)
-    # macos-14 runners are Apple Silicon, same image the official workflow uses.
-    runs-on: macos-14
+    # macos-15 runners are Apple Silicon, same image the official workflow uses.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 

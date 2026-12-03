@@ -30,7 +30,7 @@ jobs:
       matrix:
         include:
           - { os: windows-2022,  type: windows, name: 'Windows x64' }
-          - { os: macos-14,      type: macos,   name: 'macOS (universal)' }
+          - { os: macos-15,      type: macos,   name: 'macOS (universal)' }
           - { os: ubuntu-latest, type: linux,   name: 'Linux x64' }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
